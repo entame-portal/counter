@@ -37,7 +37,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .lst{margin-top:12px}
 .lst h3{font-size:14px;color:var(--mut);margin:12px 4px 6px;display:flex;justify-content:space-between}
 .mi{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
-.mi .no{flex:0 0 46px;font-size:18px;font-weight:800;text-align:center}
+.mi .no{flex:0 0 auto;min-width:46px;padding:0 2px;font-size:17px;font-weight:800;text-align:center;white-space:nowrap}
 .mi .nm{flex:1;min-width:0}.mi .nm small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mi.done{opacity:.55}.mi.done .no{color:var(--ok)}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -82,7 +82,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 /* ===== インカム入力(エンタメポータル 102) =====
- * カメラで筐体のQR(中身は「店名-筐体番号」)を連続で読み、その筐体のカウンターを入力する。
+ * カメラで筐体のQR(中身は「店名-筐体番号」。筐体番号は FG-1 のような文字)を連続で読み、その筐体のカウンターを入力する。
  * 保存は端末にためて裏で順番に送る(電波が弱くても続けられる)。データはエンタメポータル(Apps Script)経由で店×年のスプレッドシートへ */
 var API = {
   prod: 'https://script.google.com/macros/s/AKfycbw9ViKbgun2oCvQmCgTwNey-q_aZTUB3lMJsZdqFuSw2KQknNwyISmc5er5Z2qnxA1veQ/exec',
@@ -164,7 +164,7 @@ function main() {
 }
 function drawList() {
   var ms = D.machines, yet = ms.filter(function (m) { return !isDone(m); }), dn = ms.filter(isDone);
-  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" onclick="openM(' + m.no + ')"><span class="no">' + m.no + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">済</span>' : '') + '</button>'; };
+  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">済</span>' : '') + '</button>'; };
   $('lst2').innerHTML = (ms.length ? '' : '<div class="card">まだ筐体が登録されていません。管理者に筐体番号の設定を頼んでください。</div>') +
     '<h3><span>まだの台 ' + yet.length + '</span><span>QRが読めないときは押して入力</span></h3>' + yet.map(row).join('') +
     (dn.length ? '<h3><span>今日入れた台 ' + dn.length + '</span></h3>' + dn.map(row).join('') : '');
@@ -200,10 +200,10 @@ function onCode(code) {
   code = String(code).trim();
   if (code === lastCode && Date.now() - lastAt < 4000) return;
   lastCode = code; lastAt = Date.now();
-  var m = /^(.+)-(\d+)$/.exec(code);
+  var m = /^([^-]+)-(.+)$/.exec(code);
   if (!m) return toast('この店の筐体のQRではありません');
   if (m[1] !== D.store) return toast(m[1] + '店のQRです(今は' + D.store + '店)');
-  var mc = D.machines.filter(function (x) { return x.no === +m[2]; })[0];
+  var mc = D.machines.filter(function (x) { return x.no === m[2]; })[0];
   if (!mc) return toast('筐体 ' + m[2] + ' は登録されていません');
   beep(); $('cam').classList.add('hit'); setTimeout(function () { var c = $('cam'); if (c) c.classList.remove('hit'); }, 400);
   openM(mc.no);
@@ -212,7 +212,7 @@ function onCode(code) {
 /* ---------- 入力 ---------- */
 function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
-  var h = '<h2>' + m.no + '. ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力</div>' +
+  var h = '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力</div>' +
     (again ? '<div class="warnbox">この台は今日もう入力しています。保存すると上書きします。</div>' : '');
   m.items.forEach(function (it) {
     h += '<div class="it"><div class="h"><b>' + esc(it.name) + '</b><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div>' +
@@ -252,7 +252,7 @@ function openM(no) {
       var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: +p[1], pid: it.id, k: p[2], v: Number(inp.value), at: at, dev: dev };
       Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x);
     });
-    saveQ(); sset('data', JSON.stringify(D)); close(); toast(m.no + '番を保存しました'); send();
+    saveQ(); sset('data', JSON.stringify(D)); close(); toast(m.no + ' を保存しました'); send();
   };
   $('icl').onclick = close; $('isv').onclick = save;
   sh.onclick = function (e) { if (e.target === sh) close(); var b = e.target.closest('[data-pl]'); if (b) planEdit(m, b.getAttribute('data-pl'), sh); };
@@ -263,7 +263,7 @@ function openM(no) {
 function planEdit(m, pid, parent) {
   if (!navigator.onLine) return toast('電波がないときは企画を変えられません');
   var it = m.items.filter(function (x) { return x.id === pid; })[0];
-  var h = '<h2>企画を変える</h2><div class="sub">' + m.no + '. ' + esc(m.mach) + '・今: ' + esc(it.name) + '<br>カウンターの数字はそのまま続きます。今の企画は今日で終わりになります。</div>' +
+  var h = '<h2>企画を変える</h2><div class="sub">' + esc(m.no) + ' ' + esc(m.mach) + '・今: ' + esc(it.name) + '<br>カウンターの数字はそのまま続きます。今の企画は今日で終わりになります。</div>' +
     '<label>新しい企画名</label><input id="pn" class="in" maxlength="60">' +
     '<label>単価(1回の金額)</label><input id="pp" class="in" inputmode="numeric" value="' + esc(it.price) + '">' +
     (it.kind === 'カウンター' ? '<label>金種(カウンター1つ分の金額)</label><input id="pu" class="in" inputmode="numeric" value="' + esc(it.unit) + '">' : '') +
@@ -320,7 +320,7 @@ function printLabels() {
   if (!window.qrcode) return toast('QRを作る部品を読み込めませんでした');
   $('print').innerHTML = D.machines.map(function (m) {
     var q = qrcode(0, 'M'); q.addData(D.store + '-' + m.no, 'Byte'); q.make();
-    return '<div class="lab">' + q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + '<b>' + esc(D.store) + ' No.' + m.no + '</b><small>' + esc(m.mach) + '</small></div>';
+    return '<div class="lab">' + q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + '<b>' + esc(D.store) + ' ' + esc(m.no) + '</b><small>' + esc(m.mach) + '</small></div>';
   }).join('');
   setTimeout(function () { window.print(); }, 200);
 }
