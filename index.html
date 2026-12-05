@@ -354,7 +354,7 @@ function digitGroups(g, w, h) {
 
 function ocrStop() { ocrRun++; }
 function ocrStart(sh, put) {
-  var run = ++ocrRun, ov = $('ov'), st = $('ost'), ch = $('och'), seen = {}, frame = 0, oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
+  var run = ++ocrRun, ov = $('ov'), st = $('ost'), ch = $('och'), oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
   ov.srcObject = stream; ov.play();
   if (!TS) st.textContent = '数字の読み取りを準備しています(初回だけ少し時間がかかります)';
   tsLoad().then(function () { if (run === ocrRun) { st.textContent = 'カウンター1つを枠いっぱいに入れてください'; tick(); } })
@@ -380,24 +380,31 @@ function ocrStart(sh, put) {
     };
     step(0);
   }
-  /* 2回続けて同じ数字が読めたら候補にする。前回の数字以上・増えすぎない(5,000まで)欄に割り当てる */
+  /* 読めた数字は、前回以上・増え5,000以内の空いた欄に票として足していく(青枠の欄を優先)。
+     票が2つ以上の数字を、欄ごとに多い順に2つまで出す。票は入力画面を閉じるまで貯めるので、1回読み違えても候補は入れ替わらない */
+  var V = {}, last = '';
   function show(reads) {
-    frame++;
-    reads.forEach(function (n) { var o = seen[n] || (seen[n] = { c: 0, at: 0 }); o.c = o.at >= frame - 3 ? o.c + 1 : 1; o.at = frame; });
-    var good = Object.keys(seen).filter(function (n) { return seen[n].c >= 2 && seen[n].at >= frame - 4; }).map(Number);
-    var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return f.getAttribute('data-kind') !== 'amt'; });
-    var sel = sh.querySelector('.fld.sel'), out = [], used = {};
-    good.forEach(function (n) {
-      var fit = flds.filter(function (f) { var b = f.getAttribute('data-base'); return f.querySelector('.in').value === '' && (b === '' ? f === sel : n >= Number(b) && n - Number(b) <= 5000); });
+    var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return f.getAttribute('data-kind') !== 'amt' && f.querySelector('.in').value === ''; });
+    var sel = sh.querySelector('.fld.sel');
+    reads.forEach(function (n) {
+      var fit = flds.filter(function (f) { var b = f.getAttribute('data-base'); return b === '' ? f === sel : n >= Number(b) && n - Number(b) <= 5000; });
       fit.sort(function (a, b) { return (b === sel) - (a === sel) || (n - Number(a.getAttribute('data-base'))) - (n - Number(b.getAttribute('data-base'))); });
-      if (fit[0] && !used[fit[0].getAttribute('data-k')]) { used[fit[0].getAttribute('data-k')] = 1; out.push({ n: n, f: fit[0] }); }
+      if (!fit[0]) return;
+      var k = fit[0].getAttribute('data-k'), v = V[k] || (V[k] = {}); v[n] = (v[n] || 0) + 1;
     });
-    var raw = reads.filter(function (n) { return !out.some(function (o) { return o.n === n; }); });
-    ch.innerHTML = out.map(function (o, i) {
+    var out = [];
+    flds.forEach(function (f) {
+      var v = V[f.getAttribute('data-k')] || {};
+      Object.keys(v).filter(function (n) { return v[n] >= 2; }).sort(function (a, b) { return v[b] - v[a] || a - b; }).slice(0, 2).forEach(function (n) { out.push({ n: Number(n), f: f }); });
+    });
+    var many = sh.querySelectorAll('.fld').length > 1;
+    var html = out.map(function (o, i) {
       var f = o.f, b = f.getAttribute('data-base'), lab = f.closest('.it').querySelector('.h b').textContent, k = f.querySelector('.k').textContent;
-      return '<button type="button" class="chip" data-i="' + i + '">' + fmt(o.n) + '<small>→ ' + esc(flds.length > 1 ? lab.slice(0, 10) + ' ' + k : k) + (b !== '' ? ' (+' + fmt(o.n - Number(b)) + ')' : '') + '</small></button>';
-    }).join('') + (raw.length ? '<span class="raw">読めた数字: ' + raw.map(fmt).join('・') + '(前回と合わないので候補にしません)</span>' : '');
-    ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; seen = {}; ch.innerHTML = ''; put(o.f, o.n); }; });
+      return '<button type="button" class="chip" data-i="' + i + '">' + fmt(o.n) + '<small>→ ' + esc(many ? lab.slice(0, 10) + ' ' + k : k) + (b !== '' ? ' (+' + fmt(o.n - Number(b)) + ')' : '') + '</small></button>';
+    }).join('');
+    if (html === last) return;
+    last = html; ch.innerHTML = html;
+    ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; delete V[o.f.getAttribute('data-k')]; last = ''; ch.innerHTML = ''; put(o.f, o.n); }; });
   }
 }
 
