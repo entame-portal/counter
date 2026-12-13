@@ -491,24 +491,35 @@ function ocrStart(sh, put) {
 }
 
 /* ---------- 企画の入れ替え(同じ筐体・同じカウンターのまま、中身の企画だけ変える) ---------- */
+/* 企画の入れ替え(店舗がその場で): 旧の企画を今日で締めて、同じブースに新しい企画を起こす。
+ * カウンターはブースに付いているので、前回の数字はそのまま新しい企画に続く。決めるもの: 企画名・部門・金種/単価(ラクチャレは景品単価・設定回数も) */
 function planEdit(m, pid, parent) {
-  if (!navigator.onLine) return toast('電波がないときは企画を変えられません');
-  var it = m.items.filter(function (x) { return x.id === pid; })[0];
-  var h = '<h2>企画を変える</h2><div class="sub">' + esc(m.no) + ' ' + esc(m.mach) + '・今: ' + esc(it.name) + '<br>カウンターの数字はそのまま続きます。今の企画は今日で終わりになります。</div>' +
-    '<label>新しい企画名</label><input id="pn" class="in" maxlength="60">' +
-    '<label>単価(1回の金額)</label><input id="pp" class="in" inputmode="numeric" value="' + esc(it.price) + '">' +
-    (it.kind === 'カウンター' ? '<label>金種(カウンター1つ分の金額)</label><input id="pu" class="in" inputmode="numeric" value="' + esc(it.unit) + '">' : '') +
-    (it.kind === 'ラクチャレ' ? '<label>景品単価</label><input id="pr" class="in" inputmode="numeric" value="' + esc(it.pprice) + '"><label>設定回数</label><input id="ps" class="in" inputmode="numeric" value="' + esc(it.set) + '">' : '') +
+  if (navigator.onLine === false) return toast('電波がないときは企画を変えられません');
+  var it = m.items.filter(function (x) { return x.id === pid; })[0], t = today();
+  var cur = it.ks.map(function (k) { var o = D.last[m.no + '|' + it.slot + '|' + k]; return o && o.d === t ? KLAB[k] + ' ' + fmt(o.v) : ''; }).filter(String);
+  var ds = deptsOf(), inp = function (id, lab, val, num) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" class="in"' + (num ? ' inputmode="numeric"' : ' maxlength="60"') + (id === 'pd' ? ' list="pdl" autocomplete="off"' : '') + ' value="' + esc(val) + '">'; };
+  var h = '<h2>企画を変える</h2><div class="sub">' + esc(m.no) + ' ' + esc(m.mach) + '・今: ' + esc(it.name) + '(' + esc(it.dept) + ')<br>今の企画は今日で終わり、新しい企画が今日から始まります。カウンターの数字はそのまま続きます。</div>' +
+    (cur.length ? '<div class="sub" style="color:var(--ok);margin-top:6px">今日の数字(' + esc(cur.join('・')) + ')で今の企画を締めます。</div>'
+      : '<div class="warnbox">このブースは今日の数字がまだです。先に今日のカウンターを入れてから変えると、今の企画の売上が正しく締まります。</div>') +
+    inp('pn', '新しい企画名', '') + inp('pd', '部門', it.dept) + '<datalist id="pdl">' + ds.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
+    (it.kind === 'カウンター' ? inp('pu', '金種(カウンター1つ分の金額)', it.unit, 1) : '') +
+    inp('pp', it.kind === 'ラクチャレ' ? '単価(1プレイの金額)' : '単価(1回の金額)', it.price, 1) +
+    (it.kind === 'ラクチャレ' ? inp('pr', '景品単価', it.pprice, 1) + inp('ps', '設定回数', it.set, 1) : '') +
     '<div id="pmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="pcl">やめる</button><button type="button" class="btn" id="psv">変える</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.style.zIndex = 30; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh);
   var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+  setTimeout(function () { $('pn').focus(); }, 250);
   $('pcl').onclick = function () { sh.remove(); };
   $('psv').onclick = function () {
     if (!v('pn')) { $('pmsg').textContent = '企画名を入れてください'; return; }
+    if (!v('pd')) { $('pmsg').textContent = '部門を入れてください'; return; }
+    var bad = ['pu', 'pp', 'pr', 'ps'].filter(function (id) { return v(id) !== '' && !/^\d+$/.test(v(id)); });
+    if (bad.length) { $('pmsg').textContent = '金額・回数は数字で入れてください'; $(bad[0]).focus(); return; }
+    if (!cur.length && !sh._ok) { sh._ok = true; $('pmsg').textContent = '今日の数字がまだです。このまま変えるときは、もう一度「変える」を押してください'; return; }
     $('psv').disabled = true;
-    api({ a: 'plan', t: sget('t'), pid: pid, name: v('pn'), price: v('pp'), unit: v('pu'), pprice: v('pr'), set: v('ps') }).then(function () {
+    api({ a: 'plan', t: sget('t'), pid: pid, name: v('pn'), dept: v('pd'), price: v('pp'), unit: v('pu'), pprice: v('pr'), set: v('ps') }).then(function () {
       return api({ a: 'init', t: sget('t') });
-    }).then(function (r) { D = r; mergeQ(); sset('data', JSON.stringify(D)); sh.remove(); parent.remove(); sheetOpen = false; toast('企画を変えました'); openM(m.no); })
+    }).then(function (r) { D = r; mergeQ(); sset('data', JSON.stringify(D)); sh.remove(); ocrStop(); parent.remove(); sheetOpen = false; curSheet = null; toast('企画を変えました'); openM(m.no); })
       .catch(function (e) { $('psv').disabled = false; $('pmsg').textContent = e.message; });
   };
 }
