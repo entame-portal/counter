@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111827">
+<title>インカム入力</title>
+<style>
+:root{--bg:#0f1420;--card:#1b2232;--line:#2c3548;--tx:#eef1f7;--mut:#9aa4b8;--acc:#4f8cff;--ok:#2fbf71;--wa:#f5a524;--er:#ff5c5c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit}
+.hide{display:none!important}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#111827;border-bottom:1px solid var(--line)}
+.top b{font-size:16px}.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.wa{color:var(--wa)}.pill.er{color:var(--er)}
+.tag{background:var(--wa);color:#111;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;font-size:14px}
+.wrap{padding:12px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0c111b;color:var(--tx);font-size:18px}
+.btn{display:block;width:100%;padding:14px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:17px;margin-top:14px}
+.btn.sub{background:transparent;border:1px solid var(--line);color:var(--tx);font-weight:700}
+.msg{color:var(--er);font-size:14px;margin-top:10px;min-height:1em}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:58vh;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .frame{position:absolute;inset:18% 15%;border:3px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.25)}
+.cam .st{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}
+.cam.hit .frame{border-color:var(--ok)}
+.camoff{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;padding:20px;text-align:center;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center}
+.lst{margin-top:12px}
+.lst h3{font-size:14px;color:var(--mut);margin:12px 4px 6px;display:flex;justify-content:space-between}
+.mi{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.mi .no{flex:0 0 auto;min-width:46px;padding:0 2px;font-size:17px;font-weight:800;text-align:center;white-space:nowrap}
+.mi .nm{flex:1;min-width:0}.mi .nm small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi.done{opacity:.55}.mi.done .no{color:var(--ok)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.sheet .sub{color:var(--mut);font-size:13px}
+.warnbox{background:#3a2a07;border:1px solid var(--wa);color:#ffd48a;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin-top:10px}
+.it{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.it .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.it .h b{font-size:16px}.it .h small{color:var(--mut);font-size:12px}
+.lnk{border:0;background:none;color:var(--acc);font-size:13px;font-weight:700;text-decoration:underline;padding:4px 0}
+.fld{display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:center;margin-top:8px}
+.fld .k{font-size:14px;font-weight:700;color:var(--mut)}
+.fld .in{font-size:22px;padding:10px 12px;text-align:right;font-variant-numeric:tabular-nums}
+.fld .pv{grid-column:2;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;margin-top:-4px}
+.fld .pv .df{font-weight:800;color:var(--tx)}
+.fld.bad .in{border-color:var(--er)}.fld.bad .pv .df{color:var(--er)}
+.fld.big .in{border-color:var(--wa)}.fld.big .pv .df{color:var(--wa)}
+.acts{display:flex;gap:10px;margin-top:16px}.acts .btn{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:700;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
+.ocr{position:relative;height:150px;margin:-4px -4px 10px;border-radius:14px;overflow:hidden;background:#000}
+.ocr video{width:100%;height:100%;object-fit:cover;display:block}
+.ocr .ob{position:absolute;left:8%;right:8%;top:22%;bottom:22%;border:2px solid rgba(255,255,255,.9);border-radius:10px}
+.ocr .ot{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center;margin-bottom:4px}
+.chip{border:0;border-radius:12px;background:var(--ok);color:#06210f;font-weight:800;font-size:17px;padding:10px 14px}
+.chip small{font-weight:700;font-size:12px;margin-left:6px}
+.chips .raw{color:var(--mut);font-size:12px}
+.fld.sel .k{color:var(--acc)}.fld.sel .in{border-color:var(--acc);box-shadow:0 0 0 2px rgba(79,140,255,.35)}
+.envbar{background:var(--wa);color:#111;text-align:center;font-size:12px;font-weight:800;padding:3px}
+/* QRラベル印刷 */
+#print{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  body{background:#fff;color:#000}
+  body>*:not(#print){display:none!important}
+  #print{display:flex!important;flex-wrap:wrap;gap:4mm;align-content:flex-start}
+  .lab{width:50mm;height:50mm;border:0.3mm dashed #999;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-inside:avoid;break-inside:avoid;padding:2mm}
+  .lab svg{width:38mm;height:38mm}
+  .lab b{font-size:11pt;margin-top:1mm;color:#000}
+  .lab small{font-size:7pt;color:#000;max-width:46mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+</head>
+<body>
+<div id="envbar" class="envbar hide">テスト用(テスト用のスプレッドシートに保存します)</div>
+<div class="top"><b>インカム入力</b><span id="tst" class="sp"></span><span id="pend" class="pill hide"></span><button id="mnu" class="ib hide" type="button" aria-label="メニュー">≡</button></div>
+<div id="app" class="wrap"></div>
+<div id="print"></div>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+/* ===== インカム入力(エンタメポータル 102) =====
+ * カメラで筐体のQR(中身は「店名-筐体番号」。筐体番号は FG-1 のような文字)を連続で読み、その筐体のカウンターを入力する。
+ * 保存は端末にためて裏で順番に送る(電波が弱くても続けられる)。データはエンタメポータル(Apps Script)経由で店×年のスプレッドシートへ */
+var API = {
+  prod: 'https://script.google.com/macros/s/AKfycbw9ViKbgun2oCvQmCgTwNey-q_aZTUB3lMJsZdqFuSw2KQknNwyISmc5er5Z2qnxA1veQ/exec',
+  test: 'https://script.google.com/macros/s/AKfycbxK6aBJUSuXeIoUCASjltWpKqz-SlbQp05-aJl_I4sZciU4w8tQfwT42kHQpIzRXZqGaw/exec'
+};
+/* テスト用: /counter/test/ に置いたページか ?env=test。テストのときはサーバーに env:'test' を送り、テスト用のスプレッドシートだけに書く */
+var ENV = /\/test\/|[?&]env=test\b/.test(location.pathname + location.search) ? 'test' : 'prod';
+var PFX = 'ic_' + ENV + '_';
+var D = null, Q = [], busy = false, stream = null, scanOn = false, lastCode = '', lastAt = 0, sheetOpen = false;
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function sget(k) { try { return localStorage.getItem(PFX + k) || ''; } catch (e) { return ''; } }
+function sset(k, v) { try { if (v === '' || v == null) localStorage.removeItem(PFX + k); else localStorage.setItem(PFX + k, v); } catch (e) {} }
+function fmt(n) { return Number(n).toLocaleString('ja-JP'); }
+function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function md(d) { return d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : ''; }
+function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
+function devId() { var v = sget('dev'); if (!v) { v = 'd' + Math.random().toString(36).slice(2, 8); sset('dev', v); } return v; }
+function api(body) {
+  /* text/plain で送ると事前確認(プリフライト)なしで Apps Script に届く */
+  body.ic = 1; if (ENV === 'test') body.env = 'test';
+  return fetch(API[ENV], { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+    .then(function (r) { if (!r.ok) throw new Error('通信エラー(' + r.status + ')'); return r.json(); })
+    .then(function (j) { if (j && j.ok === false) { var e = new Error(j.error || j.msg || 'エラー'); e.srv = true; throw e; } return j; });
+}
+var KLAB = { c: 'カウンター', coin: 'コイン', prize: '景品', amt: '回収金額' };
+
+/* ---------- ログイン ---------- */
+function showLogin(msg) {
+  stopCam(); $('mnu').classList.add('hide'); $('tst').textContent = '';
+  $('app').innerHTML = '<div class="card"><b style="font-size:18px">ログイン</b><div class="sub" style="color:var(--mut);font-size:13px;margin-top:4px">店の「入力用PIN」で入ります。一度入れば30日間そのまま使えます。</div>' +
+    '<label for="lst">店舗</label><select id="lst" class="in"><option value="">読み込み中…</option></select>' +
+    '<label for="lpin">入力用PIN</label><input id="lpin" class="in" type="password" inputmode="numeric" autocomplete="off">' +
+    '<div id="lmsg" class="msg">' + esc(msg || '') + '</div><button id="lbtn" class="btn" type="button">ログイン</button></div>';
+  api({ a: 'stores' }).then(function (r) {
+    var last = sget('store');
+    $('lst').innerHTML = '<option value="">選んでください</option>' + r.stores.map(function (s) { return '<option value="' + esc(s) + '"' + (s === last ? ' selected' : '') + '>' + esc(s) + '店</option>'; }).join('');
+  }).catch(function (e) { $('lmsg').textContent = '店の一覧を読めませんでした: ' + e.message; });
+  $('lbtn').onclick = function () {
+    var st = $('lst').value, pin = $('lpin').value.trim();
+    if (!st || !pin) { $('lmsg').textContent = '店舗とPINを入れてください'; return; }
+    $('lbtn').disabled = true; $('lmsg').textContent = '';
+    api({ a: 'login', store: st, pin: pin }).then(function (r) { sset('t', r.t); sset('store', r.store); load(); })
+      .catch(function (e) { $('lbtn').disabled = false; $('lmsg').textContent = e.message; });
+  };
+}
+
+/* ---------- 読み込み(設定・前回の数字)。電波がなくても前回の分で動く ---------- */
+function load() {
+  if (!sget('t')) return showLogin();
+  var cached = sget('data');
+  if (cached) { try { D = JSON.parse(cached); main(); } catch (e) {} }
+  if (!D) $('app').innerHTML = '<div class="card">読み込み中…</div>';
+  api({ a: 'init', t: sget('t') }).then(function (r) { D = r; sset('data', JSON.stringify(r)); mergeQ(); main(); })
+    .catch(function (e) { if (e.srv && /ログイン/.test(e.message)) { sset('t', ''); sset('data', ''); D = null; return showLogin(e.message); } if (!D) $('app').innerHTML = '<div class="card msg">' + esc(e.message) + '<button class="btn sub" type="button" onclick="load()">もう一度</button></div>'; else toast('最新を読めませんでした(前回の内容で続けます)'); });
+}
+/* 送信待ちの分も「最新」に反映(画面の済み・前回の数字が合うように) */
+function mergeQ() { Q.forEach(function (x) { setLast(x); }); }
+function setLast(x) {
+  var k = x.no + '|' + x.slot + '|' + x.k, o = D.last[k];
+  if (!o) D.last[k] = { v: x.v, d: x.d, pv: '', pd: '' };
+  else if (o.d === x.d) o.v = x.v;
+  else if (o.d < x.d) { o.pv = o.v; o.pd = o.d; o.v = x.v; o.d = x.d; }
+}
+function keysOf(m) { var ks = []; m.items.forEach(function (it) { it.ks.forEach(function (k) { ks.push(m.no + '|' + it.slot + '|' + k); }); }); return ks; }
+function isDone(m) { var t = today(); return keysOf(m).every(function (k) { return D.last[k] && D.last[k].d === t; }); }
+function anyToday(m) { var t = today(); return keysOf(m).some(function (k) { return D.last[k] && D.last[k].d === t; }); }
+
+/* ---------- メイン(カメラ+一覧) ---------- */
+function main() {
+  $('mnu').classList.remove('hide');
+  var ms = D.machines, done = ms.filter(isDone);
+  $('tst').innerHTML = esc(D.store) + '店・' + md(today()) + ' <span class="pill ' + (done.length === ms.length && ms.length ? 'ok' : '') + '">済 ' + done.length + '/' + ms.length + '台</span>';
+  if (!$('cam')) {
+    $('app').innerHTML = '<div id="cam" class="cam"><div class="camoff" id="camoff"><div>カメラを使って筐体のQRを読みます</div><button class="btn" style="width:auto;padding:12px 22px" type="button" onclick="startCam()">カメラを起動</button></div><video id="vid" class="hide" playsinline muted></video><div class="frame hide" id="frm"></div><div class="st" id="cst"></div></div>' +
+      '<div class="lst" id="lst2"></div>';
+    if (sget('camok')) startCam();
+  }
+  drawList();
+}
+function drawList() {
+  var ms = D.machines, yet = ms.filter(function (m) { return !isDone(m); }), dn = ms.filter(isDone);
+  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place].filter(Boolean).join(' ')) + (m.floor || m.place ? '｜' : '') + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">済</span>' : '') + '</button>'; };
+  $('lst2').innerHTML = (ms.length ? '' : '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>') +
+    '<h3><span>まだの台 ' + yet.length + '</span><span>QRが読めないときは押して入力</span></h3>' + yet.map(row).join('') +
+    (dn.length ? '<h3><span>今日入れた台 ' + dn.length + '</span></h3>' + dn.map(row).join('') : '');
+}
+
+/* ---------- カメラ。BarcodeDetector があればそれ(速い)、無ければ jsQR ---------- */
+var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), bd = null;
+try { if ('BarcodeDetector' in window) bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; }
+function startCam() {
+  if (stream) return;
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+    stream = s; sset('camok', '1');
+    var v = $('vid'); if (!v) return stopCam();
+    v.srcObject = s; v.classList.remove('hide'); $('frm').classList.remove('hide'); $('camoff').classList.add('hide');
+    v.play(); scanOn = true; $('cst').textContent = 'QRを枠に入れてください'; loop();
+  }).catch(function (e) { sset('camok', ''); $('cst').textContent = 'カメラを使えません: ' + (e.name === 'NotAllowedError' ? 'カメラの許可をオンにしてください' : e.message); });
+}
+function stopCam() { scanOn = false; if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+function loop() {
+  if (!scanOn) return;
+  var v = $('vid');
+  if (!v || sheetOpen || v.readyState < 2) return setTimeout(loop, 200);
+  var w = 480, h = Math.round(v.videoHeight / v.videoWidth * w) || 360;
+  cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
+  var next = function (code) { if (code) onCode(code); setTimeout(loop, 120); };
+  if (bd) bd.detect(cv).then(function (r) { next(r && r[0] ? r[0].rawValue : ''); }).catch(function () { bd = null; next(''); });
+  else { var im = cx.getImageData(0, 0, w, h), r = window.jsQR ? jsQR(im.data, w, h, { inversionAttempts: 'dontInvert' }) : null; next(r ? r.data : ''); }
+}
+function beep() {
+  try { if (navigator.vibrate) navigator.vibrate(60); var a = beep.ac || (beep.ac = new (window.AudioContext || window.webkitAudioContext)()), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1300; g.gain.value = .12; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .09); } catch (e) {}
+}
+function onCode(code) {
+  code = String(code).trim();
+  if (code === lastCode && Date.now() - lastAt < 4000) return;
+  lastCode = code; lastAt = Date.now();
+  var m = /^([^-]+)-(.+)$/.exec(code);
+  if (!m) return toast('この店の筐体のQRではありません');
+  if (m[1] !== D.store) return toast(m[1] + '店のQRです(今は' + D.store + '店)');
+  var mc = D.machines.filter(function (x) { return x.no === m[2]; })[0];
+  if (!mc) return toast('筐体 ' + m[2] + ' は登録されていません');
+  beep(); $('cam').classList.add('hit'); setTimeout(function () { var c = $('cam'); if (c) c.classList.remove('hit'); }, 400);
+  openM(mc.no);
+}
+
+/* ---------- 入力 ---------- */
+function openM(no) {
+  var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
+  var useOcr = !!(stream && ocrOn());
+  var h = (useOcr ? '<div class="ocr"><video id="ov" playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' : '') +
+    '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
+    (again ? '<div class="warnbox">この台は今日もう入力しています。保存すると上書きします。</div>' : '');
+  m.items.forEach(function (it) {
+    h += '<div class="it"><div class="h"><b>' + esc(it.name) + '</b><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div>' +
+      '<small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.kind === 'ラクチャレ' && it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : ''].filter(String).join('・')) + '</small>';
+    it.ks.forEach(function (k) {
+      var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = o ? (o.d === t ? o.pv : o.v) : '', bd2 = o ? (o.d === t ? o.pd : o.d) : '', cur = o && o.d === t ? o.v : '';
+      h += '<div class="fld" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' + KLAB[k] + '</span><input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '">' +
+        '<div class="pv"><span>' + (base !== '' ? '前回 ' + fmt(base) + (bd2 ? '(' + md(bd2) + ')' : '') : '前回なし') + '</span><span class="df"></span></div></div>';
+    });
+    h += '</div>';
+  });
+  h += '<div id="imsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="icl">やめる</button><button type="button" class="btn" id="isv">保存</button></div>';
+  var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
+  var ins = [].slice.call(sh.querySelectorAll('.fld .in'));
+  var chk = function (f) {
+    var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), k = f.getAttribute('data-kind'), df = f.querySelector('.df');
+    if (inp.value !== v) inp.value = v;
+    f.classList.remove('bad', 'big'); df.textContent = '';
+    if (v === '' || b === '' || k === 'amt') return;
+    var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
+    if (d < 0) f.classList.add('bad'); else if (d > 300) f.classList.add('big');
+  };
+  ins.forEach(function (inp, i) {
+    var f = inp.closest('.fld'); chk(f);
+    inp.oninput = function () { chk(f); };
+    inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); if (ins[i + 1]) ins[i + 1].focus(); else save(); } };
+  });
+  var close = function () { ocrStop(); sh.remove(); sheetOpen = false; lastAt = Date.now(); drawList(); main(); };
+  var save = function () {
+    var miss = ins.filter(function (x) { return x.value === ''; });
+    if (miss.length) { $('imsg').textContent = 'まだ入れていない欄があります'; miss[0].focus(); return; }
+    var bad = sh.querySelectorAll('.fld.bad').length, big = sh.querySelectorAll('.fld.big').length;
+    if ((bad || big) && !sh._ok) { sh._ok = true; $('imsg').textContent = (bad ? '前回より小さい数字があります。' : '前回より大きく増えています。') + '合っていればもう一度「保存」を押してください'; return; }
+    var at = new Date().toISOString(), dev = devId();
+    ins.forEach(function (inp) {
+      var f = inp.closest('.fld'), p = f.getAttribute('data-k').split('|'), it = m.items.filter(function (x) { return x.slot === +p[1]; })[0];
+      var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: +p[1], pid: it.id, k: p[2], v: Number(inp.value), at: at, dev: dev };
+      Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x);
+    });
+    saveQ(); sset('data', JSON.stringify(D)); close(); toast(m.no + ' を保存しました'); send();
+  };
+  $('icl').onclick = close; $('isv').onclick = save;
+  sh.onclick = function (e) { if (e.target === sh) close(); var b = e.target.closest('[data-pl]'); if (b) planEdit(m, b.getAttribute('data-pl'), sh); };
+  /* 数字の自動読み取り: 選んでいる欄(青枠)を中心に、前回の数字と合う読み取り結果を緑のボタンで出す */
+  if (useOcr) {
+    var selF = function (f) { sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); }); if (f) f.classList.add('sel'); };
+    sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f) selF(f); });
+    sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { selF(f); }); });
+    selF(ins.filter(function (x) { return x.value === ''; }).map(function (x) { return x.closest('.fld'); })[0] || (ins[0] && ins[0].closest('.fld')));
+    ocrStart(sh, function (f, v) {
+      var inp = f.querySelector('.in'); inp.value = String(v); chk(f); beep();
+      var nx = ins.filter(function (x) { return x.value === ''; })[0]; selF(nx ? nx.closest('.fld') : null);
+      if (!nx) $('imsg').textContent = '全部入りました。数字を確かめて「保存」を押してください';
+    });
+  } else if (ins[0]) setTimeout(function () { ins[0].focus(); }, 250);
+}
+
+/* ---------- カウンターの数字の読み取り(スマホの中で。tesseract.js を初めて使うときに読み込む) ---------- */
+function ocrOn() { return sget('ocr') !== 'off'; }
+var TS = null, tsWait = null, ocrRun = 0;
+function tsLoad() {
+  if (TS) return Promise.resolve(TS);
+  if (tsWait) return tsWait;
+  tsWait = new Promise(function (ok, ng) {
+    var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload = function () {
+      Tesseract.createWorker('eng', 1, { workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js', corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1', langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int' })
+        .then(function (w) { return w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' }).then(function () { TS = w; ok(w); }); })
+        .catch(function (e) { tsWait = null; ng(e); });
+    };
+    sc.onerror = function () { tsWait = null; ng(new Error('読み取りの部品を読み込めませんでした')); };
+    document.head.appendChild(sc);
+  });
+  return tsWait;
+}
+/* カウンターの数字を探す: 明るい数字(暗い背景)を局所しきい値で取り出し、数字らしい大きさの塊を並びごとにまとめる。
+   g: Uint8 グレー画像, w,h。返り値: [{x0,x1,y0,y1,img:Uint8(白地に黒字),w,h}] 左から */
+function digitGroups(g, w, h) {
+  var win = Math.max(15, (h / 4) | 0) | 1, r = win >> 1, W = w + 1, ii = new Float64Array((w + 1) * (h + 1));
+  for (var y = 0; y < h; y++) { var s = 0; for (var x = 0; x < w; x++) { s += g[y * w + x]; ii[(y + 1) * W + x + 1] = ii[y * W + x + 1] + s; } }
+  var fg = new Uint8Array(w * h);
+  for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+    var x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    var m = (ii[y1 * W + x1] - ii[y0 * W + x1] - ii[y1 * W + x0] + ii[y0 * W + x0]) / ((x1 - x0) * (y1 - y0));
+    fg[y * w + x] = g[y * w + x] > m + 12 ? 1 : 0;
+  }
+  /* 枠の線(長い横線・縦線)を消して、数字が枠とくっつかないようにする */
+  var lim = Math.max(8, h * 0.5);
+  for (y = 0; y < h; y++) { var run = 0; for (x = 0; x <= w; x++) { if (x < w && fg[y * w + x]) run++; else { if (run > lim) for (var k = x - run; k < x; k++) fg[y * w + k] = 2; run = 0; } } }
+  for (x = 0; x < w; x++) { run = 0; for (y = 0; y <= h; y++) { if (y < h && fg[y * w + x] === 1) run++; else { if (run > h * 0.85) for (k = y - run; k < y; k++) fg[k * w + x] = 2; run = 0; } } }
+  for (i = 0; i < w * h; i++) if (fg[i] === 2) fg[i] = 0;
+  var i, lab = new Int32Array(w * h), comps = [], st = new Int32Array(w * h);
+  for (i = 0; i < w * h; i++) {
+    if (!fg[i] || lab[i]) continue;
+    var c = { id: comps.length + 1, y0: h, y1: 0, x0: w, x1: 0, n: 0 }, sp = 0; st[sp++] = i; lab[i] = c.id;
+    while (sp) {
+      var p = st[--sp], py = (p / w) | 0, px = p - py * w; c.n++;
+      if (py < c.y0) c.y0 = py; if (py > c.y1) c.y1 = py; if (px < c.x0) c.x0 = px; if (px > c.x1) c.x1 = px;
+      if (px > 0 && fg[p - 1] && !lab[p - 1]) { lab[p - 1] = c.id; st[sp++] = p - 1; }
+      if (px < w - 1 && fg[p + 1] && !lab[p + 1]) { lab[p + 1] = c.id; st[sp++] = p + 1; }
+      if (py > 0 && fg[p - w] && !lab[p - w]) { lab[p - w] = c.id; st[sp++] = p - w; }
+      if (py < h - 1 && fg[p + w] && !lab[p + w]) { lab[p + w] = c.id; st[sp++] = p + w; }
+    }
+    comps.push(c);
+  }
+  /* 数字らしい塊: 高さが画像の1割〜8割、縦長〜正方形、端に触れていない */
+  var cand = comps.filter(function (c) { var hh = c.y1 - c.y0 + 1, ww = c.x1 - c.x0 + 1; return hh >= h * 0.1 && hh <= h * 0.8 && ww <= hh * 0.95 && ww >= hh * 0.08 && c.n >= 12 && c.y0 > 0 && c.y1 < h - 1; });
+  if (!cand.length) return [];
+  /* いちばん多い高さ(±20%)の塊を数字とみなす */
+  var best = null, bn = 0;
+  cand.forEach(function (a) { var ha = a.y1 - a.y0 + 1, n = 0; cand.forEach(function (b) { var hb = b.y1 - b.y0 + 1; if (hb >= ha * 0.83 && hb <= ha * 1.2) n++; }); if (n > bn) { bn = n; best = ha; } });
+  var ds = cand.filter(function (c) { var hh = c.y1 - c.y0 + 1; return hh >= best * 0.8 && hh <= best * 1.25; });
+  /* 同じ行(縦の中心が近い)・横に近いものを1つの数字列にまとめる */
+  ds.sort(function (a, b) { return a.x0 - b.x0; });
+  var groups = [];
+  ds.forEach(function (c) {
+    var cy = (c.y0 + c.y1) / 2, gr = groups.filter(function (q) { return Math.abs(q.cy - cy) < best * 0.4 && c.x0 - q.x1 < best * 2.2; })[0];
+    if (!gr) { gr = { cs: [], cy: cy, x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 }; groups.push(gr); }
+    gr.cs.push(c); gr.x1 = Math.max(gr.x1, c.x1); gr.y0 = Math.min(gr.y0, c.y0); gr.y1 = Math.max(gr.y1, c.y1);
+  });
+  return groups.filter(function (q) { return q.cs.length >= 3; }).map(function (q) {
+    var pad = Math.round(best * 0.4), gw = q.x1 - q.x0 + 1 + pad * 2, gh = q.y1 - q.y0 + 1 + pad * 2, img = new Uint8Array(gw * gh).fill(255), ids = {};
+    q.cs.forEach(function (c) { ids[c.id] = 1; });
+    for (var y = q.y0; y <= q.y1; y++) for (var x = q.x0; x <= q.x1; x++) if (ids[lab[y * w + x]]) img[(y - q.y0 + pad) * gw + (x - q.x0 + pad)] = 0;
+    return { x0: q.x0, n: q.cs.length, w: gw, h: gh, img: img };
+  });
+}
+
+function ocrStop() { ocrRun++; }
+function ocrStart(sh, put) {
+  var run = ++ocrRun, ov = $('ov'), st = $('ost'), ch = $('och'), oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
+  ov.srcObject = stream; ov.play();
+  if (!TS) st.textContent = '数字の読み取りを準備しています(初回だけ少し時間がかかります)';
+  tsLoad().then(function () { if (run === ocrRun) { st.textContent = 'カウンター1つを枠いっぱいに入れてください'; tick(); } })
+    .catch(function (e) { if (run === ocrRun) st.textContent = '自動読み取りは使えません(手で入れてください): ' + e.message; });
+  function tick() {
+    if (run !== ocrRun || !stream || !document.body.contains(sh)) return;
+    if (ov.readyState < 2) return setTimeout(tick, 200);
+    /* 画面の枠に見えている範囲を、映像の座標で切り出す */
+    var cw = ov.clientWidth, chh = ov.clientHeight, vw = ov.videoWidth, vh = ov.videoHeight, sc = Math.max(cw / vw, chh / vh), offx = (cw - vw * sc) / 2, offy = (chh - vh * sc) / 2;
+    var bx = cw * 0.08, by = chh * 0.22, bw = cw * 0.84, bh = chh * 0.56;
+    var sx = (bx - offx) / sc, sy = (by - offy) / sc, sw = bw / sc, shh = bh / sc, H = 120, W = Math.min(520, Math.round(sw / shh * H));
+    oc.width = W; oc.height = H; ox.drawImage(ov, sx, sy, sw, shh, 0, 0, W, H);
+    var px = ox.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H);
+    for (var i = 0; i < W * H; i++) g[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
+    var gs = digitGroups(g, W, H).slice(0, 3), reads = [];
+    var step = function (k) {
+      if (run !== ocrRun) return;
+      if (k >= gs.length) { show(reads); return setTimeout(tick, 250); }
+      var q = gs[k]; gc.width = q.w; gc.height = q.h; var gx = gc.getContext('2d'), id = gx.createImageData(q.w, q.h);
+      for (var j = 0; j < q.w * q.h; j++) { id.data[j * 4] = id.data[j * 4 + 1] = id.data[j * 4 + 2] = q.img[j]; id.data[j * 4 + 3] = 255; }
+      gx.putImageData(id, 0, 0);
+      TS.recognize(gc).then(function (r) { var d = String(r.data.text || '').replace(/\D/g, ''); if (d.length >= 3) reads.push(Number(d)); step(k + 1); }).catch(function () { step(k + 1); });
+    };
+    step(0);
+  }
+  /* 読めた数字は、前回以上・増え5,000以内の空いた欄に票として足していく(青枠の欄を優先)。
+     票が2つ以上の数字を、欄ごとに多い順に2つまで出す。票は入力画面を閉じるまで貯めるので、1回読み違えても候補は入れ替わらない */
+  var V = {}, last = '';
+  function show(reads) {
+    var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return f.getAttribute('data-kind') !== 'amt' && f.querySelector('.in').value === ''; });
+    var sel = sh.querySelector('.fld.sel');
+    reads.forEach(function (n) {
+      var fit = flds.filter(function (f) { var b = f.getAttribute('data-base'); return b === '' ? f === sel : n >= Number(b) && n - Number(b) <= 5000; });
+      fit.sort(function (a, b) { return (b === sel) - (a === sel) || (n - Number(a.getAttribute('data-base'))) - (n - Number(b.getAttribute('data-base'))); });
+      if (!fit[0]) return;
+      var k = fit[0].getAttribute('data-k'), v = V[k] || (V[k] = {}); v[n] = (v[n] || 0) + 1;
+    });
+    var out = [];
+    flds.forEach(function (f) {
+      var v = V[f.getAttribute('data-k')] || {};
+      Object.keys(v).filter(function (n) { return v[n] >= 2; }).sort(function (a, b) { return v[b] - v[a] || a - b; }).slice(0, 2).forEach(function (n) { out.push({ n: Number(n), f: f }); });
+    });
+    var many = sh.querySelectorAll('.fld').length > 1;
+    var html = out.map(function (o, i) {
+      var f = o.f, b = f.getAttribute('data-base'), lab = f.closest('.it').querySelector('.h b').textContent, k = f.querySelector('.k').textContent;
+      return '<button type="button" class="chip" data-i="' + i + '">' + fmt(o.n) + '<small>→ ' + esc(many ? lab.slice(0, 10) + ' ' + k : k) + (b !== '' ? ' (+' + fmt(o.n - Number(b)) + ')' : '') + '</small></button>';
+    }).join('');
+    if (html === last) return;
+    last = html; ch.innerHTML = html;
+    ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; delete V[o.f.getAttribute('data-k')]; last = ''; ch.innerHTML = ''; put(o.f, o.n); }; });
+  }
+}
+
+/* ---------- 企画の入れ替え(同じ筐体・同じカウンターのまま、中身の企画だけ変える) ---------- */
+function planEdit(m, pid, parent) {
+  if (!navigator.onLine) return toast('電波がないときは企画を変えられません');
+  var it = m.items.filter(function (x) { return x.id === pid; })[0];
+  var h = '<h2>企画を変える</h2><div class="sub">' + esc(m.no) + ' ' + esc(m.mach) + '・今: ' + esc(it.name) + '<br>カウンターの数字はそのまま続きます。今の企画は今日で終わりになります。</div>' +
+    '<label>新しい企画名</label><input id="pn" class="in" maxlength="60">' +
+    '<label>単価(1回の金額)</label><input id="pp" class="in" inputmode="numeric" value="' + esc(it.price) + '">' +
+    (it.kind === 'カウンター' ? '<label>金種(カウンター1つ分の金額)</label><input id="pu" class="in" inputmode="numeric" value="' + esc(it.unit) + '">' : '') +
+    (it.kind === 'ラクチャレ' ? '<label>景品単価</label><input id="pr" class="in" inputmode="numeric" value="' + esc(it.pprice) + '"><label>設定回数</label><input id="ps" class="in" inputmode="numeric" value="' + esc(it.set) + '">' : '') +
+    '<div id="pmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="pcl">やめる</button><button type="button" class="btn" id="psv">変える</button></div>';
+  var sh = document.createElement('div'); sh.className = 'sheet'; sh.style.zIndex = 30; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh);
+  var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+  $('pcl').onclick = function () { sh.remove(); };
+  $('psv').onclick = function () {
+    if (!v('pn')) { $('pmsg').textContent = '企画名を入れてください'; return; }
+    $('psv').disabled = true;
+    api({ a: 'plan', t: sget('t'), pid: pid, name: v('pn'), price: v('pp'), unit: v('pu'), pprice: v('pr'), set: v('ps') }).then(function () {
+      return api({ a: 'init', t: sget('t') });
+    }).then(function (r) { D = r; mergeQ(); sset('data', JSON.stringify(D)); sh.remove(); parent.remove(); sheetOpen = false; toast('企画を変えました'); openM(m.no); })
+      .catch(function (e) { $('psv').disabled = false; $('pmsg').textContent = e.message; });
+  };
+}
+
+/* ---------- 送信待ち(端末にためて順番に送る) ---------- */
+try { Q = JSON.parse(sget('q') || '[]'); } catch (e) { Q = []; }
+function saveQ() { sset('q', Q.length ? JSON.stringify(Q) : ''); var p = $('pend'); p.textContent = '送信待ち ' + Q.length; p.className = 'pill wa' + (Q.length ? '' : ' hide'); }
+function send() {
+  if (busy || !Q.length || !sget('t')) return;
+  if (!navigator.onLine) { saveQ(); return; }
+  busy = true; var part = Q.slice(0, 100);
+  api({ a: 'save', t: sget('t'), list: part }).then(function (r) {
+    var ok = {}; (r.done || []).forEach(function (id) { ok[id] = 1; });
+    /* 中身が変な行(done に無い)も、送り直しても通らないので外す */
+    var sent = {}; part.forEach(function (x) { sent[x.id] = 1; });
+    Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false;
+    if (Q.length) setTimeout(send, 300);
+  }).catch(function (e) { busy = false; saveQ(); if (e.srv && /ログイン/.test(e.message)) { toast('ログインし直してください(送信待ちは残っています)'); sset('t', ''); showLogin(e.message); } });
+}
+setInterval(send, 15000);
+window.addEventListener('online', send);
+
+/* ---------- メニュー・QRラベル印刷(1枚5cm角、A4に15枚) ---------- */
+$('mnu').onclick = function () {
+  var sh = document.createElement('div'); sh.className = 'sheet';
+  sh.innerHTML = '<div class="bd"><h2>メニュー</h2>' +
+    '<button class="btn sub" type="button" data-m="r">設定を読み直す</button>' +
+    '<button class="btn sub" type="button" data-m="p">QRラベルを印刷する</button>' +
+    '<button class="btn sub" type="button" data-m="c">数字の自動読み取り: ' + (ocrOn() ? 'オン(押すとオフ)' : 'オフ(押すとオン)') + '</button>' +
+    '<button class="btn sub" type="button" data-m="o">ログアウト</button>' +
+    '<button class="btn" type="button" data-m="x">閉じる</button></div>';
+  document.body.appendChild(sh);
+  sh.onclick = function (e) {
+    var b = e.target.closest('[data-m]'); if (!b && e.target !== sh) return; sh.remove(); if (!b) return;
+    var a = b.getAttribute('data-m');
+    if (a === 'r') load(); else if (a === 'p') printLabels();
+    else if (a === 'c') { sset('ocr', ocrOn() ? 'off' : ''); toast('数字の自動読み取りを' + (ocrOn() ? 'オン' : 'オフ') + 'にしました'); }
+    else if (a === 'o') { if (Q.length && !confirm('送信待ちが ' + Q.length + '件あります。ログアウトしても端末には残り、次にログインしたときに送ります。')) return; sset('t', ''); sset('data', ''); D = null; showLogin(); }
+  };
+};
+function printLabels() {
+  if (!window.qrcode) return toast('QRを作る部品を読み込めませんでした');
+  $('print').innerHTML = D.machines.map(function (m) {
+    var q = qrcode(0, 'M'); q.addData(D.store + '-' + m.no, 'Byte'); q.make();
+    return '<div class="lab">' + q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + '<b>' + esc(D.store) + ' ' + esc(m.no) + '</b><small>' + esc(m.mach) + '</small></div>';
+  }).join('');
+  setTimeout(function () { window.print(); }, 200);
+}
+if (window.qrcode) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+
+if (ENV === 'test') $('envbar').classList.remove('hide');
+saveQ(); load(); send();
+document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (D && sget('camok') && $('vid')) startCam(); });
+</script>
+</body>
+</html>
