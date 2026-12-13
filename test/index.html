@@ -57,6 +57,11 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .fld.bad .in{border-color:var(--er)}.fld.bad .pv .df{color:var(--er)}
 .fld.big .in{border-color:var(--wa)}.fld.big .pv .df{color:var(--wa)}
 .acts{display:flex;gap:10px;margin-top:16px}.acts .btn{margin:0}
+.bst{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#2a3245;color:var(--mut);white-space:nowrap}.bst.ok{background:rgba(47,191,113,.18);color:var(--ok)}.bst.wa{background:rgba(245,165,36,.18);color:var(--wa)}
+.ba{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ba .sp{flex:1}
+.sb{border:1px solid var(--line);background:#222a3b;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700}
+.it .ow{display:none}.it.lock .ow{display:inline-block}.it.lock .kp{display:none}.it.lock .in{color:var(--mut);background:#111722}
+.bw{background:#3a2a07;border:1px solid var(--wa);color:#ffd48a;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin-top:8px}.bw .sb{margin-left:8px;color:var(--tx)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:700;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
 .ocr{position:relative;height:150px;margin:-4px -4px 10px;border-radius:14px;overflow:hidden;background:#000}
 .ocr video{width:100%;height:100%;object-fit:cover;display:block}
@@ -152,9 +157,9 @@ function load() {
 function mergeQ() { Q.forEach(function (x) { setLast(x); }); }
 function setLast(x) {
   var k = x.no + '|' + x.slot + '|' + x.k, o = D.last[k];
-  if (!o) D.last[k] = { v: x.v, d: x.d, pv: '', pd: '' };
-  else if (o.d === x.d) o.v = x.v;
-  else if (o.d < x.d) { o.pv = o.v; o.pd = o.d; o.v = x.v; o.d = x.d; }
+  if (!o) D.last[k] = { v: x.v, d: x.d, pv: '', pd: '', m: x.m || '' };
+  else if (o.d === x.d) { o.v = x.v; o.m = x.m || ''; }
+  else if (o.d < x.d) { o.pv = o.v; o.pd = o.d; o.v = x.v; o.d = x.d; o.m = x.m || ''; }
 }
 function keysOf(m) { var ks = []; m.items.forEach(function (it) { it.ks.forEach(function (k) { ks.push(m.no + '|' + it.slot + '|' + k); }); }); return ks; }
 function isDone(m) { var t = today(); return keysOf(m).every(function (k) { return D.last[k] && D.last[k].d === t; }); }
@@ -174,7 +179,7 @@ function main() {
 }
 function drawList() {
   var ms = D.machines, yet = ms.filter(function (m) { return !isDone(m); }), dn = ms.filter(isDone);
-  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place].filter(Boolean).join(' ')) + (m.floor || m.place ? '｜' : '') + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">済</span>' : '') + '</button>'; };
+  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place].filter(Boolean).join(' ')) + (m.floor || m.place ? '｜' : '') + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">' + (keysOf(m).every(function (k) { return D.last[k].m === 'keep'; }) ? '据え置き' : '済') + '</span>' : '') + '</button>'; };
   $('lst2').innerHTML = (ms.length ? '' : '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>') +
     '<h3><span>まだの台 ' + yet.length + '</span><span>QRが読めないときは押して入力</span></h3>' + yet.map(row).join('') +
     (dn.length ? '<h3><span>今日入れた台 ' + dn.length + '</span></h3>' + dn.map(row).join('') : '');
@@ -219,26 +224,47 @@ function onCode(code) {
   openM(mc.no);
 }
 
-/* ---------- 入力 ---------- */
+/* ---------- 入力: ブースごとに自動で保存(まとめ保存ボタンなし) ----------
+ * ブースの欄が全部埋まって欄を離れたら(Enter でも)、そのブースだけ端末に保存して裏で送る。
+ * 前回より小さい・大きく増えたときは自動では保存せず「この数字で保存」を押してもらう。
+ * 今日もう入れたブースは今日の数字を見せて鍵をかけ、「上書きする」を押すまで直せない(二重入力を防ぐ) */
+var curSheet = null;
+function itKeys(m, it) { return it.ks.map(function (k) { return m.no + '|' + it.slot + '|' + k; }); }
+function itState(m, it) {
+  var t = today(), ks = itKeys(m, it);
+  var pend = Q.some(function (x) { return x.d === t && x.no === m.no && x.slot === it.slot; });
+  var done = ks.length > 0 && ks.every(function (k) { return D.last[k] && D.last[k].d === t; });
+  var keep = done && ks.every(function (k) { return D.last[k].m === 'keep'; });
+  return { done: done, pend: pend, keep: keep };
+}
+function stHtml(s) {
+  if (!s.done) return '<span class="bst">未入力</span>';
+  return '<span class="bst ' + (s.pend ? 'wa' : 'ok') + '">' + (s.keep ? '据え置き・' : '') + (s.pend ? '送信待ち' : '保存済') + '</span>';
+}
 function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   var useOcr = !!(stream && ocrOn());
   var h = (useOcr ? '<div class="ocr"><video id="ov" playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' : '') +
-    '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
-    (again ? '<div class="warnbox">この台は今日もう入力しています。保存すると上書きします。</div>' : '');
+    '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
+    (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
   m.items.forEach(function (it) {
-    h += '<div class="it"><div class="h"><b>' + esc(it.name) + '</b><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div>' +
+    var s = itState(m, it), canKeep = it.kind !== '自販機';
+    h += '<div class="it' + (s.done ? ' lock' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + esc(it.name) + '</b><span class="hs">' + stHtml(s) + '</span></div>' +
       '<small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.kind === 'ラクチャレ' && it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : ''].filter(String).join('・')) + '</small>';
     it.ks.forEach(function (k) {
       var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = o ? (o.d === t ? o.pv : o.v) : '', bd2 = o ? (o.d === t ? o.pd : o.d) : '', cur = o && o.d === t ? o.v : '';
-      h += '<div class="fld" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' + KLAB[k] + '</span><input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '">' +
-        '<div class="pv"><span>' + (base !== '' ? '前回 ' + fmt(base) + (bd2 ? '(' + md(bd2) + ')' : '') : '前回なし') + '</span><span class="df"></span></div></div>';
+      if (base === '' || base == null) canKeep = false;
+      h += '<div class="fld" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' + KLAB[k] + '</span><input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '"' + (s.done ? ' readonly' : '') + '>' +
+        '<div class="pv"><span>' + (base !== '' && base != null ? '前回 ' + fmt(base) + (bd2 ? '(' + md(bd2) + ')' : '') : '前回なし') + '</span><span class="df"></span></div></div>';
     });
-    h += '</div>';
+    h += '<div class="bm"></div><div class="ba"><button type="button" class="sb ow">上書きする</button>' +
+      (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
+      '<span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
   });
-  h += '<div id="imsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="icl">やめる</button><button type="button" class="btn" id="isv">保存</button></div>';
+  h += '<div class="acts"><button type="button" class="btn" id="icl">閉じる</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
   var ins = [].slice.call(sh.querySelectorAll('.fld .in'));
+  var itemOf = function (b) { return m.items.filter(function (x) { return x.slot === +b.getAttribute('data-slot'); })[0]; };
   var chk = function (f) {
     var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), k = f.getAttribute('data-kind'), df = f.querySelector('.df');
     if (inp.value !== v) inp.value = v;
@@ -247,39 +273,70 @@ function openM(no) {
     var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
     if (d < 0) f.classList.add('bad'); else if (d > 300) f.classList.add('big');
   };
-  ins.forEach(function (inp, i) {
-    var f = inp.closest('.fld'); chk(f);
-    inp.oninput = function () { chk(f); };
-    inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); if (ins[i + 1]) ins[i + 1].focus(); else save(); } };
-  });
-  var close = function () { ocrStop(); sh.remove(); sheetOpen = false; lastAt = Date.now(); drawList(); main(); };
-  var save = function () {
-    var miss = ins.filter(function (x) { return x.value === ''; });
-    if (miss.length) { $('imsg').textContent = 'まだ入れていない欄があります'; miss[0].focus(); return; }
-    var bad = sh.querySelectorAll('.fld.bad').length, big = sh.querySelectorAll('.fld.big').length;
-    if ((bad || big) && !sh._ok) { sh._ok = true; $('imsg').textContent = (bad ? '前回より小さい数字があります。' : '前回より大きく増えています。') + '合っていればもう一度「保存」を押してください'; return; }
+  var paint = function (b) { b.querySelector('.hs').innerHTML = stHtml(itState(m, itemOf(b))); };
+  var nextEmpty = function () { return ins.filter(function (x) { return !x.readOnly && x.value === ''; })[0]; };
+  /* そのブースを保存。force=確認済み(警告を越えて保存)、keep=据え置き */
+  var saveB = function (b, force, keep) {
+    if (b.classList.contains('lock')) return;
+    var it = itemOf(b), fs = [].slice.call(b.querySelectorAll('.fld')), msg = b.querySelector('.bm');
+    if (fs.some(function (f) { return f.querySelector('.in').value === ''; })) return;
+    var bad = fs.some(function (f) { return f.classList.contains('bad'); }), big = fs.some(function (f) { return f.classList.contains('big'); });
+    if ((bad || big) && !force) { msg.innerHTML = '<div class="bw">' + (bad ? '前回より小さい数字です。' : '前回より大きく増えています。') + '合っていれば押してください<button type="button" class="sb fc">この数字で保存</button></div>'; return; }
     var at = new Date().toISOString(), dev = devId();
-    ins.forEach(function (inp) {
-      var f = inp.closest('.fld'), p = f.getAttribute('data-k').split('|'), it = m.items.filter(function (x) { return x.slot === +p[1]; })[0];
-      var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: +p[1], pid: it.id, k: p[2], v: Number(inp.value), at: at, dev: dev };
+    fs.forEach(function (f) {
+      var p = f.getAttribute('data-k').split('|');
+      var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: it.slot, pid: it.id, k: p[2], v: Number(f.querySelector('.in').value), at: at, dev: dev };
+      if (keep) x.m = 'keep';
       Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x);
+      f.querySelector('.in').readOnly = true;
     });
-    saveQ(); sset('data', JSON.stringify(D)); close(); toast(m.no + ' を保存しました'); send();
+    msg.innerHTML = ''; b.classList.add('lock'); paint(b);
+    saveQ(); sset('data', JSON.stringify(D)); send(); beep();
+    var nx = nextEmpty(); if (nx && !useOcr) nx.focus();
+    if (!nx && isDone(m)) $('imsg2').textContent = 'この台は全部入りました。「閉じる」で次の台へ';
   };
-  $('icl').onclick = close; $('isv').onclick = save;
+  sh.querySelector('.acts').insertAdjacentHTML('beforebegin', '<div id="imsg2" class="msg" style="color:var(--ok)"></div>');
+  ins.forEach(function (inp, i) {
+    var f = inp.closest('.fld'), b = inp.closest('.it'); chk(f);
+    inp.oninput = function () { chk(f); b.querySelector('.bm').innerHTML = ''; };
+    inp.onchange = function () { saveB(b); };
+    inp.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var nx = ins.slice(i + 1).filter(function (x) { return !x.readOnly; })[0]; if (nx) nx.focus(); else inp.blur(); };
+  });
+  [].slice.call(sh.querySelectorAll('.it[data-slot]')).forEach(function (b) {
+    b.querySelector('.ow').onclick = function () {
+      /* 上書き: 今日の数字を見せたまま鍵を外す。保存し直すまで「保存済」は変わらない */
+      b.classList.remove('lock'); var fi = b.querySelectorAll('.in');
+      [].forEach.call(fi, function (x) { x.readOnly = false; });
+      b.querySelector('.bm').innerHTML = '<div class="bw">今日入れた数字を直します。直して欄を離れると上書き保存します</div>';
+      fi[0].focus(); fi[0].select();
+    };
+    var kp = b.querySelector('.kp');
+    if (kp) kp.onclick = function () {
+      [].forEach.call(b.querySelectorAll('.fld'), function (f) { f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
+      b.classList.remove('lock'); saveB(b, true, true);
+    };
+    b.querySelector('.bm').onclick = function (e) { if (e.target.closest('.fc')) saveB(b, true); };
+  });
+  var close = function () {
+    var open = [].slice.call(sh.querySelectorAll('.it[data-slot]:not(.lock)')).filter(function (b) { return [].some.call(b.querySelectorAll('.in'), function (x) { return x.value !== ''; }); });
+    if (open.length && !confirm('保存していない数字があります(欄が全部入っていないか、確認待ち)。閉じると消えます。閉じますか?')) return;
+    ocrStop(); sh.remove(); sheetOpen = false; curSheet = null; lastAt = Date.now(); drawList(); main();
+  };
+  curSheet = { refresh: function () { [].forEach.call(sh.querySelectorAll('.it[data-slot]'), paint); } };
+  $('icl').onclick = close;
   sh.onclick = function (e) { if (e.target === sh) close(); var b = e.target.closest('[data-pl]'); if (b) planEdit(m, b.getAttribute('data-pl'), sh); };
   /* 数字の自動読み取り: 選んでいる欄(青枠)を中心に、前回の数字と合う読み取り結果を緑のボタンで出す */
   if (useOcr) {
     var selF = function (f) { sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); }); if (f) f.classList.add('sel'); };
-    sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f) selF(f); });
-    sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { selF(f); }); });
-    selF(ins.filter(function (x) { return x.value === ''; }).map(function (x) { return x.closest('.fld'); })[0] || (ins[0] && ins[0].closest('.fld')));
+    sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f && !f.querySelector('.in').readOnly) selF(f); });
+    sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { if (!f.querySelector('.in').readOnly) selF(f); }); });
+    var ne = nextEmpty(); selF(ne ? ne.closest('.fld') : null);
     ocrStart(sh, function (f, v) {
       var inp = f.querySelector('.in'); inp.value = String(v); chk(f); beep();
-      var nx = ins.filter(function (x) { return x.value === ''; })[0]; selF(nx ? nx.closest('.fld') : null);
-      if (!nx) $('imsg').textContent = '全部入りました。数字を確かめて「保存」を押してください';
+      saveB(f.closest('.it'));
+      var nx = nextEmpty(); selF(nx ? nx.closest('.fld') : null);
     });
-  } else if (ins[0]) setTimeout(function () { ins[0].focus(); }, 250);
+  } else { var ne2 = nextEmpty(); if (ne2) setTimeout(function () { ne2.focus(); }, 250); }
 }
 
 /* ---------- カウンターの数字の読み取り(スマホの中で。tesseract.js を初めて使うときに読み込む) ---------- */
@@ -385,7 +442,7 @@ function ocrStart(sh, put) {
      票が2つ以上の数字を、欄ごとに多い順に2つまで出す。票は入力画面を閉じるまで貯めるので、1回読み違えても候補は入れ替わらない */
   var V = {}, last = '';
   function show(reads) {
-    var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return f.getAttribute('data-kind') !== 'amt' && f.querySelector('.in').value === ''; });
+    var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return f.getAttribute('data-kind') !== 'amt' && !f.querySelector('.in').readOnly && f.querySelector('.in').value === ''; });
     var sel = sh.querySelector('.fld.sel');
     reads.forEach(function (n) {
       var fit = flds.filter(function (f) { var b = f.getAttribute('data-base'); return b === '' ? f === sel : n >= Number(b) && n - Number(b) <= 5000; });
@@ -443,7 +500,7 @@ function send() {
     var ok = {}; (r.done || []).forEach(function (id) { ok[id] = 1; });
     /* 中身が変な行(done に無い)も、送り直しても通らないので外す */
     var sent = {}; part.forEach(function (x) { sent[x.id] = 1; });
-    Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false;
+    Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false; if (curSheet) curSheet.refresh();
     if (Q.length) setTimeout(send, 300);
   }).catch(function (e) { busy = false; saveQ(); if (e.srv && /ログイン/.test(e.message)) { toast('ログインし直してください(送信待ちは残っています)'); sset('t', ''); showLogin(e.message); } });
 }
