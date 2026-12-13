@@ -39,7 +39,10 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .mi{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 .mi .no{flex:0 0 auto;min-width:46px;padding:0 2px;font-size:17px;font-weight:800;text-align:center;white-space:nowrap}
 .mi .nm{flex:1;min-width:0}.mi .nm small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mi.done{opacity:.55}.mi.done .no{color:var(--ok)}
+.mi.done .no,.mi.keep .no{color:var(--ok)}.mi.yet .no{color:var(--mut)}
+.ms{flex:0 0 auto;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap}.ms.yet{background:#2a3245;color:var(--mut)}.ms.part{background:rgba(245,165,36,.18);color:var(--wa)}.ms.ok{background:rgba(47,191,113,.18);color:var(--ok)}
+.flt{display:flex;gap:8px;align-items:center;margin:4px 0 2px}.flt .sp{flex:1}.fb{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 10px;font-size:13px;max-width:45vw}.fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .sheet h2{margin:0 0 4px;font-size:22px}
@@ -55,7 +58,6 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .fld .pv{grid-column:2;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;margin-top:-4px}
 .fld .pv .df{font-weight:800;color:var(--tx)}
 .fld.bad .in{border-color:var(--er)}.fld.bad .pv .df{color:var(--er)}
-.fld.big .in{border-color:var(--wa)}.fld.big .pv .df{color:var(--wa)}
 .acts{display:flex;gap:10px;margin-top:16px}.acts .btn{margin:0}
 .bst{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#2a3245;color:var(--mut);white-space:nowrap}.bst.ok{background:rgba(47,191,113,.18);color:var(--ok)}.bst.wa{background:rgba(245,165,36,.18);color:var(--wa)}
 .ba{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ba .sp{flex:1}
@@ -89,7 +91,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 </head>
 <body>
 <div id="envbar" class="envbar hide">テスト用(テスト用のスプレッドシートに保存します)</div>
-<div class="top"><b>インカム入力</b><span id="tst" class="sp"></span><span id="pend" class="pill hide"></span><button id="mnu" class="ib hide" type="button" aria-label="メニュー">≡</button></div>
+<div class="top"><b>インカム入力</b><span id="tst" class="sp"></span><span id="net" class="pill er hide">電波なし</span><button id="pend" class="pill hide" type="button"></button><button id="mnu" class="ib hide" type="button" aria-label="メニュー">≡</button></div>
 <div id="app" class="wrap"></div>
 <div id="print"></div>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -118,8 +120,9 @@ function devId() { var v = sget('dev'); if (!v) { v = 'd' + Math.random().toStri
 function api(body) {
   /* text/plain で送ると事前確認(プリフライト)なしで Apps Script に届く */
   body.ic = 1; if (ENV === 'test') body.env = 'test';
-  return fetch(API[ENV], { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
-    .then(function (r) { if (!r.ok) throw new Error('通信エラー(' + r.status + ')'); return r.json(); })
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 25000) : 0;
+  return fetch(API[ENV], { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ac ? ac.signal : undefined })
+    .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('通信エラー(' + r.status + ')'); return r.json(); }, function (e) { clearTimeout(tm); throw new Error(e && e.name === 'AbortError' ? '通信が遅いため止めました' : '通信できませんでした'); })
     .then(function (j) { if (j && j.ok === false) { var e = new Error(j.error || j.msg || 'エラー'); e.srv = true; throw e; } return j; });
 }
 var KLAB = { c: 'カウンター', coin: 'コイン', prize: '景品', amt: '回収金額' };
@@ -177,12 +180,32 @@ function main() {
   }
   drawList();
 }
+/* 済/未の一覧: サーバーの並び(筐体の「並び」=店内を回る順→フロア→番号)のまま、フロアごとに見出し。
+ * 絞り込み「未だけ」「部門」は端末に覚える。部門で絞ると、その部門のブースがある台だけ・その部門のブースだけで済/未を見る */
+var FY = sget('fy') === '1', FD = sget('fd');
+function deptsOf() { var o = {}; D.machines.forEach(function (m) { m.items.forEach(function (i) { if (i.dept) o[i.dept] = 1; }); }); return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'ja'); }); }
+function itsOf(m) { return FD ? m.items.filter(function (i) { return i.dept === FD; }) : m.items; }
+function stOf(m) {
+  var t = today(), ks = []; itsOf(m).forEach(function (it) { ks = ks.concat(itKeys(m, it)); });
+  var n = ks.filter(function (k) { return D.last[k] && D.last[k].d === t; }).length;
+  if (!n) return 'yet';
+  if (n < ks.length) return 'part';
+  return ks.every(function (k) { return D.last[k].m === 'keep'; }) ? 'keep' : 'done';
+}
 function drawList() {
-  var ms = D.machines, yet = ms.filter(function (m) { return !isDone(m); }), dn = ms.filter(isDone);
-  var row = function (m) { return '<button type="button" class="mi' + (isDone(m) ? ' done' : '') + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place].filter(Boolean).join(' ')) + (m.floor || m.place ? '｜' : '') + esc(m.items.map(function (i) { return i.name; }).join('・')) + '</small></span>' + (isDone(m) ? '<span class="pill ok">' + (keysOf(m).every(function (k) { return D.last[k].m === 'keep'; }) ? '据え置き' : '済') + '</span>' : '') + '</button>'; };
-  $('lst2').innerHTML = (ms.length ? '' : '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>') +
-    '<h3><span>まだの台 ' + yet.length + '</span><span>QRが読めないときは押して入力</span></h3>' + yet.map(row).join('') +
-    (dn.length ? '<h3><span>今日入れた台 ' + dn.length + '</span></h3>' + dn.map(row).join('') : '');
+  var ds = deptsOf(); if (FD && ds.indexOf(FD) < 0) { FD = ''; sset('fd', ''); }
+  var vis = D.machines.filter(function (m) { return itsOf(m).length; }), yetN = vis.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
+  var list = FY ? vis.filter(function (m) { var s = stOf(m); return s === 'yet' || s === 'part'; }) : vis;
+  var BAD = { yet: '<span class="ms yet">未</span>', part: '<span class="ms part">一部</span>', done: '<span class="ms ok">✓ 済</span>', keep: '<span class="ms ok">✓ 据え置き</span>' };
+  var row = function (m) { var s = stOf(m); return '<button type="button" class="mi ' + s + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.place) + (m.place ? '｜' : '') + esc(itsOf(m).map(function (i) { return i.name; }).join('・')) + '</small></span>' + BAD[s] + '</button>'; };
+  var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + vis.length + '台</span></div>';
+  if (!D.machines.length) h += '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>';
+  else if (!list.length) h += '<div class="card">' + (FY ? 'まだの台はありません' : 'この部門の台はありません') + '</div>';
+  var fl = null;
+  list.forEach(function (m) { if (m.floor !== fl) { fl = m.floor; h += '<h3><span>' + esc(fl || 'フロア未設定') + '</span></h3>'; } h += row(m); });
+  $('lst2').innerHTML = h + (list.length ? '<div class="hint">QRが読めないときは台を押して入力</div>' : '');
+  $('fy').onclick = function () { FY = !FY; sset('fy', FY ? '1' : ''); drawList(); };
+  $('fd').onchange = function () { FD = this.value; sset('fd', FD); drawList(); };
 }
 
 /* ---------- カメラ。BarcodeDetector があればそれ(速い)、無ければ jsQR ---------- */
@@ -226,7 +249,7 @@ function onCode(code) {
 
 /* ---------- 入力: ブースごとに自動で保存(まとめ保存ボタンなし) ----------
  * ブースの欄が全部埋まって欄を離れたら(Enter でも)、そのブースだけ端末に保存して裏で送る。
- * 前回より小さい・大きく増えたときは自動では保存せず「この数字で保存」を押してもらう。
+ * 前回より小さいときだけ自動では保存せず「この数字で保存」を押してもらう(増え方は問わない)。
  * 今日もう入れたブースは今日の数字を見せて鍵をかけ、「上書きする」を押すまで直せない(二重入力を防ぐ) */
 var curSheet = null;
 function itKeys(m, it) { return it.ks.map(function (k) { return m.no + '|' + it.slot + '|' + k; }); }
@@ -268,10 +291,10 @@ function openM(no) {
   var chk = function (f) {
     var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), k = f.getAttribute('data-kind'), df = f.querySelector('.df');
     if (inp.value !== v) inp.value = v;
-    f.classList.remove('bad', 'big'); df.textContent = '';
+    f.classList.remove('bad'); df.textContent = '';
     if (v === '' || b === '' || k === 'amt') return;
     var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
-    if (d < 0) f.classList.add('bad'); else if (d > 300) f.classList.add('big');
+    if (d < 0) f.classList.add('bad');
   };
   var paint = function (b) { b.querySelector('.hs').innerHTML = stHtml(itState(m, itemOf(b))); };
   var nextEmpty = function () { return ins.filter(function (x) { return !x.readOnly && x.value === ''; })[0]; };
@@ -280,8 +303,9 @@ function openM(no) {
     if (b.classList.contains('lock')) return;
     var it = itemOf(b), fs = [].slice.call(b.querySelectorAll('.fld')), msg = b.querySelector('.bm');
     if (fs.some(function (f) { return f.querySelector('.in').value === ''; })) return;
-    var bad = fs.some(function (f) { return f.classList.contains('bad'); }), big = fs.some(function (f) { return f.classList.contains('big'); });
-    if ((bad || big) && !force) { msg.innerHTML = '<div class="bw">' + (bad ? '前回より小さい数字です。' : '前回より大きく増えています。') + '合っていれば押してください<button type="button" class="sb fc">この数字で保存</button></div>'; return; }
+    /* 前回以上(差0を含む)はそのまま保存。前回より小さいときだけ止める(打ち間違い・カウンターのリセット) */
+    var bad = fs.some(function (f) { return f.classList.contains('bad'); });
+    if (bad && !force) { msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください<button type="button" class="sb fc">この数字で保存</button></div>'; return; }
     var at = new Date().toISOString(), dev = devId();
     fs.forEach(function (f) {
       var p = f.getAttribute('data-k').split('|');
@@ -498,14 +522,18 @@ function send() {
   busy = true; var part = Q.slice(0, 100);
   api({ a: 'save', t: sget('t'), list: part }).then(function (r) {
     var ok = {}; (r.done || []).forEach(function (id) { ok[id] = 1; });
-    /* 中身が変な行(done に無い)も、送り直しても通らないので外す */
-    var sent = {}; part.forEach(function (x) { sent[x.id] = 1; });
+    /* 中身が変な行(done に無い)も、送り直しても通らないので外す。外したことは知らせる */
+    var sent = {}, ng = part.filter(function (x) { return !ok[x.id]; }); part.forEach(function (x) { sent[x.id] = 1; });
+    if (ng.length) toast('送れなかった数字が' + ng.length + '件あります(' + ng.map(function (x) { return x.no; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join('・') + ')。もう一度入れてください');
     Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false; if (curSheet) curSheet.refresh();
     if (Q.length) setTimeout(send, 300);
   }).catch(function (e) { busy = false; saveQ(); if (e.srv && /ログイン/.test(e.message)) { toast('ログインし直してください(送信待ちは残っています)'); sset('t', ''); showLogin(e.message); } });
 }
 setInterval(send, 15000);
-window.addEventListener('online', send);
+function netMark() { $('net').classList.toggle('hide', navigator.onLine !== false); }
+window.addEventListener('online', function () { netMark(); send(); });
+window.addEventListener('offline', netMark);
+$('pend').onclick = function () { if (navigator.onLine === false) return toast('電波がありません。戻ったら自動で送ります'); toast('送っています…'); send(); };
 
 /* ---------- メニュー・QRラベル印刷(1枚5cm角、A4に15枚) ---------- */
 $('mnu').onclick = function () {
@@ -537,7 +565,8 @@ if (window.qrcode) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
 if (ENV === 'test') $('envbar').classList.remove('hide');
 saveQ(); load(); send();
-document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (D && sget('camok') && $('vid')) startCam(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else { send(); if (D && sget('camok') && $('vid')) startCam(); } });
+netMark();
 </script>
 </body>
 </html>
