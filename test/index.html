@@ -64,12 +64,23 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .bst{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#2a3245;color:var(--mut);white-space:nowrap}.bst.ok{background:rgba(47,191,113,.18);color:var(--ok)}.bst.wa{background:rgba(245,165,36,.18);color:var(--wa)}
 .ba{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ba .sp{flex:1}
 .sb{border:1px solid var(--line);background:#222a3b;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700}
-.rsw{display:inline-flex;align-items:center;gap:8px}.it .ow{display:none}.it.lock .ow{display:inline-block}.it.lock .kp{display:none}.it.lock .in{color:var(--mut);background:#111722}
+.rsw{display:inline-flex;align-items:center;gap:8px}.it .ow{display:none}.it.lock .ow{display:inline-block}.it.lock .kp{display:none}.fld.lk .in{color:var(--mut);background:#111722}
 .bw{background:#3a2a07;border:1px solid var(--wa);color:#ffd48a;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin-top:8px}.bw .sb{margin-left:8px;color:var(--tx)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:700;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
 .fld.sel .k{color:var(--acc)}.fld.sel .in{border-color:var(--acc);box-shadow:0 0 0 2px rgba(79,140,255,.35)}
 /* 今入力しているブース: 青い背景と「入力中」 */
 .it.act{background:rgba(79,140,255,.10);box-shadow:inset 4px 0 0 var(--acc);border-radius:12px;margin-left:-8px;margin-right:-8px;padding:10px 8px 8px 14px}
+/* 機種ごとのカウンター配置(管理モードで決める): 欄を物理のカウンターの並びどおりにマスに置く。ブースの操作(据え置き・上書きなど)はその下 */
+.grd{display:grid;gap:8px;margin-top:12px}
+.grd .fld{margin-top:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:#121826;min-width:0}
+.grd .fld .k{display:flex;align-items:center;gap:5px;font-size:12px;min-width:0}.grd .fld .k .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-weight:600}
+.grd .fld .k b{flex:0 0 auto;font-size:13px;padding:1px 7px;border-radius:6px;background:#2a3245;color:var(--tx)}.grd .fld[data-kind=coin] .k b{background:rgba(79,140,255,.25)}.grd .fld[data-kind=prize] .k b{background:rgba(236,72,153,.25)}
+.grd .fld .in{font-size:24px;padding:10px;min-height:52px;width:100%}.grd.c3 .fld .in,.grd.c4 .fld .in{font-size:18px;padding:8px 6px;min-height:46px}
+.grd .fld .pv{flex-wrap:wrap;font-size:11px;gap:0 6px}.grd .fld .pv .df{font-size:15px}
+.grd .gx{border:1px dashed var(--line);border-radius:12px;min-height:60px}
+.grd .fld.sel{border-color:var(--acc);background:rgba(79,140,255,.10)}
+.bn{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;text-align:center;line-height:18px;flex:0 0 auto}
+.it.gb{padding-top:10px;margin-top:10px}
 .it.act .h b::after{content:'入力中';margin-left:8px;font-size:11px;font-weight:800;color:#fff;background:var(--acc);padding:2px 7px;border-radius:999px;vertical-align:2px}
 
 .envbar{background:var(--wa);color:#111;text-align:center;font-size:12px;font-weight:800;padding:3px}
@@ -304,18 +315,30 @@ function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   var h = '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存</div>' +
     (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
+  /* 欄1つ分。grid=配置のマスに置くとき(ブースの番号と名前を小さく付ける) */
+  var fldH = function (it, k, grid) {
+    var s = itState(m, it), key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
+    var lab = it.kind === '自販機' ? '累計金額(円)' : KLAB[k];
+    return '<div class="fld' + (s.done ? ' lk' : '') + '" data-slot="' + it.slot + '" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' +
+      (grid ? '<span class="bn">' + it.slot + '</span><span class="gn">' + esc(it.name) + '</span><b>' + (it.kind === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '</b>' : lab) + '</span>' +
+      '<input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '"' + (s.done ? ' readonly' : '') + '>' +
+      '<div class="pv"><span class="pl">' + (opt(it) ? (grid ? '任意' : 'その日の売上をそのまま入れます(任意)') : baseLab(o, t)) + '</span><span class="df"></span></div></div>';
+  };
+  /* 配置がある機種: 欄をマスに置く(配置に無い欄は後ろのマスに足す)。表示の並びだけで、保存・集計の順は変わらない */
+  var lay = m.lay && m.lay.r && m.lay.c ? m.lay : null;
+  if (lay) {
+    var have = {}, used = {}, cells = [];
+    m.items.forEach(function (it) { it.ks.forEach(function (k) { have[it.slot + ':' + k] = it; }); });
+    lay.cells.forEach(function (x) { if (x && have[x] && !used[x]) { used[x] = 1; cells.push(fldH(have[x], x.split(':')[1], 1)); } else cells.push('<div class="gx"></div>'); });
+    m.items.forEach(function (it) { it.ks.forEach(function (k) { if (!used[it.slot + ':' + k]) cells.push(fldH(it, k, 1)); }); });
+    h += '<div class="grd c' + lay.c + '" style="grid-template-columns:repeat(' + lay.c + ',minmax(0,1fr))">' + cells.join('') + '</div>';
+  }
   m.items.forEach(function (it) {
-    var s = itState(m, it), canKeep = true;
-    h += '<div class="it' + (s.done ? ' lock' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + esc(it.name) + '</b><span class="hs">' + stHtml(s, it) + '</span></div>' +
+    var s = itState(m, it), canKeep = it.ks.every(function (k) { var b = baseOf(D.last[m.no + '|' + it.slot + '|' + k] || null, t); return b !== '' && b != null; });
+    h += '<div class="it' + (s.done ? ' lock' : '') + (lay ? ' gb' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + (lay ? '<span class="bn">' + it.slot + '</span> ' : '') + esc(it.name) + '</b><span class="hs">' + stHtml(s, it) + '</span></div>' +
       '<small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.kind === 'ラクチャレ' && it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : ''].filter(String).join('・')) + '</small>';
-    h += '<div class="flds">';
-    it.ks.forEach(function (k) {
-      var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
-      if (base === '' || base == null) canKeep = false;
-      h += '<div class="fld" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' + (it.kind === '自販機' ? '累計金額(円)' : KLAB[k]) + '</span><input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '"' + (s.done ? ' readonly' : '') + '>' +
-        '<div class="pv"><span class="pl">' + (opt(it) ? 'その日の売上をそのまま入れます(任意)' : baseLab(o, t)) + '</span><span class="df"></span></div></div>';
-    });
-    h += '</div><div class="bm"></div><div class="ba"><button type="button" class="sb ow">上書きする</button>' +
+    if (!lay) h += '<div class="flds">' + it.ks.map(function (k) { return fldH(it, k); }).join('') + '</div>';
+    h += '<div class="bm"></div><div class="ba"><button type="button" class="sb ow">上書きする</button>' +
       (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
       '<span class="rsw">' + rsHtml(m, it) + '</span><span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
   });
@@ -323,6 +346,10 @@ function openM(no) {
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
   var ins = [].slice.call(sh.querySelectorAll('.fld .in'));
   var itemOf = function (b) { return m.items.filter(function (x) { return x.slot === +b.getAttribute('data-slot'); })[0]; };
+  /* ブース(.it)とその欄(.fld)は data-slot でつなぐ(配置のときは欄がブースの外のマスにあるため) */
+  var fldsOf = function (b) { return [].slice.call(sh.querySelectorAll('.fld[data-slot="' + b.getAttribute('data-slot') + '"]')); };
+  var boothOf = function (f) { return sh.querySelector('.it[data-slot="' + f.getAttribute('data-slot') + '"]'); };
+  var setLock = function (b, on) { b.classList.toggle('lock', on); fldsOf(b).forEach(function (f) { f.classList.toggle('lk', on); f.querySelector('.in').readOnly = on; }); };
   var chk = function (f) {
     var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), k = f.getAttribute('data-kind'), df = f.querySelector('.df');
     if (inp.value !== v) inp.value = v;
@@ -336,7 +363,7 @@ function openM(no) {
   /* そのブースを保存。force=確認済み(警告を越えて保存)、keep=据え置き、zero=リセットだった(自販機: 前回を0にして計算) */
   var saveB = function (b, force, keep, zero) {
     if (b.classList.contains('lock')) return;
-    var it = itemOf(b), fs = [].slice.call(b.querySelectorAll('.fld')), msg = b.querySelector('.bm');
+    var it = itemOf(b), fs = fldsOf(b), msg = b.querySelector('.bm');
     if (fs.some(function (f) { return f.querySelector('.in').value === ''; })) return;
     /* 前回以上(差0を含む)はそのまま保存。前回より小さいときだけ止める(打ち間違い・カウンターのリセット) */
     var bad = fs.some(function (f) { return f.classList.contains('bad'); });
@@ -351,14 +378,14 @@ function openM(no) {
       f.querySelector('.in').readOnly = true;
       chk(f); if (!opt(it)) f.querySelector('.pl').innerHTML = baseLab(D.last[f.getAttribute('data-k')], t);
     });
-    msg.innerHTML = ''; b.classList.add('lock'); paint(b);
+    msg.innerHTML = ''; setLock(b, true); paint(b);
     saveQ(); sset('data', JSON.stringify(D)); send(); beep();
     var nx = nextEmpty(); if (nx) nx.focus(); else selF(null);
     if (!nx && isDone(m)) $('imsg2').textContent = 'この台は全部入りました。「閉じる」で次の台へ';
   };
   sh.querySelector('.acts').insertAdjacentHTML('beforebegin', '<div id="imsg2" class="msg" style="color:var(--ok)"></div>');
   ins.forEach(function (inp, i) {
-    var f = inp.closest('.fld'), b = inp.closest('.it'); chk(f);
+    var f = inp.closest('.fld'), b = boothOf(f); chk(f);
     inp.oninput = function () { chk(f); b.querySelector('.bm').innerHTML = ''; };
     inp.onchange = function () { saveB(b); };
     inp.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var nx = ins.slice(i + 1).filter(function (x) { return !x.readOnly; })[0]; if (nx) nx.focus(); else inp.blur(); };
@@ -366,15 +393,14 @@ function openM(no) {
   [].slice.call(sh.querySelectorAll('.it[data-slot]')).forEach(function (b) {
     b.querySelector('.ow').onclick = function () {
       /* 上書き: 今日の数字を見せたまま鍵を外す。保存し直すまで「保存済」は変わらない */
-      b.classList.remove('lock'); var fi = b.querySelectorAll('.in');
-      [].forEach.call(fi, function (x) { x.readOnly = false; });
+      setLock(b, false); var fi = fldsOf(b).map(function (f) { return f.querySelector('.in'); });
       b.querySelector('.bm').innerHTML = '<div class="bw">今日入れた数字を直します。直して欄を離れると上書き保存します</div>';
       fi[0].focus(); fi[0].select();
     };
     var kp = b.querySelector('.kp');
     if (kp) kp.onclick = function () {
-      [].forEach.call(b.querySelectorAll('.fld'), function (f) { f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
-      b.classList.remove('lock'); saveB(b, true, true);
+      fldsOf(b).forEach(function (f) { f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
+      setLock(b, false); saveB(b, true, true);
     };
     b.querySelector('.bm').onclick = function (e) { if (e.target.closest('.fc')) saveB(b, true); if (e.target.closest('.fz')) saveB(b, true, false, true); };
     /* 自販機のリセット/取り消し(送信待ちに入れて、電波が無くても後で送る) */
@@ -388,7 +414,7 @@ function openM(no) {
     };
   });
   var close = function () {
-    var open = [].slice.call(sh.querySelectorAll('.it[data-slot]:not(.lock)')).filter(function (b) { return [].some.call(b.querySelectorAll('.in'), function (x) { return x.value !== ''; }); });
+    var open = [].slice.call(sh.querySelectorAll('.it[data-slot]:not(.lock)')).filter(function (b) { return fldsOf(b).some(function (f) { return f.querySelector('.in').value !== ''; }); });
     if (open.length && !confirm('保存していない数字があります(欄が全部入っていないか、確認待ち)。閉じると消えます。閉じますか?')) return;
     sh.remove(); sheetOpen = false; curSheet = null; lastAt = Date.now(); drawList(); main();
     var mv = $('vid'); if (mv && stream) { if (camAlive()) vplay(mv); else { stopCam(); startCam(); } }
@@ -401,7 +427,7 @@ function openM(no) {
     sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); });
     sh.querySelectorAll('.it.act').forEach(function (x) { x.classList.remove('act'); });
     if (!f) return;
-    f.classList.add('sel'); f.closest('.it').classList.add('act');
+    f.classList.add('sel'); boothOf(f).classList.add('act');
   };
   sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f && !f.querySelector('.in').readOnly) selF(f); });
   sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { if (!f.querySelector('.in').readOnly) selF(f); }); });
@@ -484,6 +510,7 @@ function amEdit(no, draw) {
     '<h3 style="margin-top:18px">ブース(企画)</h3>' + (m.items.length ? m.items.map(function (it) {
       return '<div class="it"><div class="h"><b>' + it.slot + '. ' + esc(it.name) + '</b>' + (gone ? '' : '<button type="button" class="sb" data-pf="' + esc(it.id) + '">直す</button>') + '</div><small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.unit !== '' ? '金種' + fmt(it.unit) + '円' : '', it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : '', it.set !== '' ? '設定' + it.set + '回' : ''].filter(String).join('・')) + '</small></div>';
     }).join('') : '<div class="sub">ブースはありません</div>') +
+    (gone || !m.items.length ? '' : '<h3 style="margin-top:18px">カウンターの配置</h3><div class="sub">' + (m.lay ? '機種「' + esc(m.mach) + '」: ' + m.lay.r + '行×' + m.lay.c + '列で並べています' : '縦並び(配置なし)') + '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn sub" id="aely">配置を決める</button></div>') +
     (gone ? '' : '<div class="acts"><button type="button" class="btn sub" id="aeqr">この台のQRを印刷</button></div><div class="acts"><button type="button" class="btn sub" id="aesw">機種入れ替え</button><button type="button" class="btn sub" id="aert" style="color:var(--er)">撤去する</button></div>') +
     '<div class="acts"><button type="button" class="btn sub" id="aecl">閉じる</button></div>';
   var sh = amSheet(h, 30), close = function () { sh.remove(); };
@@ -504,7 +531,49 @@ function amEdit(no, draw) {
       .catch(function (e) { $('aert').disabled = false; $('aemsg').textContent = e.message; });
   };
   $('aesw').onclick = function () { close(); amAdd(m, draw); };
+  if ($('aely')) $('aely').onclick = function () { amLay(m, close, draw); };
   [].forEach.call(sh.querySelectorAll('[data-pf]'), function (b) { b.onclick = function () { amPlanFix(m, b.getAttribute('data-pf'), function () { close(); }, draw); }; });
+}
+/* カウンターの配置(機種ごと): 入力画面で欄を物理のカウンターの並びどおりにマスに置く。同じ機種名の台すべてに効く。
+ * 表示の並びだけで、保存・集計・Excel貼り付けの順は変わらない。マスに置かなかった欄は入力画面で後ろのマスに出る */
+var AKS = { '累計カウンター': ['c'], 'カウンター': ['c'], 'ラクチャレ': ['coin', 'prize'], '自販機': ['c'], 'カウンターなし': ['amt'] };
+function amLay(m, closeParent, draw) {
+  if (!m.mach) return toast('先に機種名を入れて保存してください');
+  var opts = [['', '(空き)']];
+  m.items.forEach(function (it) { (AKS[m.type] || AKS[it.kind] || ['c']).forEach(function (k) { opts.push([it.slot + ':' + k, it.slot + ' ' + (m.type === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '・' + it.name]); }); });
+  /* 今の配置。無ければ ブースごとに1行(ラクチャレは コイン・景品 の2列) */
+  var L = m.lay ? { r: m.lay.r, c: m.lay.c, cells: m.lay.cells.slice() } : (function () { var per = Math.max(1, Math.round((opts.length - 1) / m.items.length)); return { r: Math.min(4, m.items.length), c: Math.min(4, per), cells: opts.slice(1).map(function (o) { return o[0]; }) }; })();
+  var h = '<h2>カウンターの配置</h2><div class="sub">機種「' + esc(m.mach) + '」の台すべてに効きます。物理のカウンターの並び(上の行の左から)に合わせて、マスに欄を選んでください。表示の並びだけで、保存・集計・Excel貼り付けの順は変わりません。</div>' +
+    '<div style="display:flex;gap:10px;margin-top:10px"><div style="flex:1">' + amSel('lyr', '行', ['1', '2', '3', '4'], String(L.r)) + '</div><div style="flex:1">' + amSel('lyc', '列', ['1', '2', '3', '4'], String(L.c)) + '</div></div>' +
+    '<div id="lyg" class="grd" style="margin-top:12px"></div><div class="sub" style="margin-top:6px">マスに置かなかった欄は、入力画面で最後のマスの後ろに出ます。</div>' +
+    '<div id="lymsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="lycl">やめる</button><button type="button" class="btn" id="lysv">保存</button></div>' +
+    (m.lay ? '<div class="acts"><button type="button" class="btn sub" id="lydel" style="color:var(--er)">配置をやめる(縦並びに戻す)</button></div>' : '');
+  var sh = amSheet(h, 35);
+  var mem = L.cells.slice();
+  var cur = function () { return [].map.call(sh.querySelectorAll('#lyg select'), function (x) { return x.value; }); };
+  var grid = function () {
+    var r = +amV(sh, 'lyr'), c = +amV(sh, 'lyc'), g = sh.querySelector('#lyg');
+    /* 行・列を変えても、選んだ欄は順番のまま残す(マスが減って消えた分も、また増やせば戻る) */
+    if (sh.querySelector('#lyg select')) { var now = cur(); mem = now.concat(mem.slice(now.length)); }
+    var old = mem;
+    g.style.gridTemplateColumns = 'repeat(' + c + ',minmax(0,1fr))';
+    var hh = ''; for (var i = 0; i < r * c; i++) { var v = old[i] || ''; hh += '<select class="in" style="font-size:16px;padding:8px 4px;min-width:0" aria-label="' + (Math.floor(i / c) + 1) + '行' + (i % c + 1) + '列">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    g.innerHTML = hh;
+  };
+  grid();
+  sh.querySelector('#lyr').onchange = grid; sh.querySelector('#lyc').onchange = grid;
+  $('lycl').onclick = function () { sh.remove(); };
+  var send = function (b, msg) {
+    return api(Object.assign({ a: 'mlay', t: sget('t'), mach: m.mach }, b)).then(function () { sh.remove(); closeParent(); return amDone(msg, draw); })
+      .catch(function (e) { $('lysv').disabled = false; $('lymsg').textContent = e.message; });
+  };
+  $('lysv').onclick = function () {
+    var cells = cur(), seen = {}, dup = cells.filter(function (x) { if (!x) return false; if (seen[x]) return true; seen[x] = 1; return false; });
+    if (dup.length) { $('lymsg').textContent = '同じ欄を2つのマスに置いています'; return; }
+    if (!cells.some(String)) { $('lymsg').textContent = 'マスに欄を選んでください(配置をやめるときは下のボタン)'; return; }
+    this.disabled = true; send({ r: +amV(sh, 'lyr'), c: +amV(sh, 'lyc'), cells: cells }, '配置を保存しました');
+  };
+  if ($('lydel')) $('lydel').onclick = function () { if (confirm('機種「' + m.mach + '」の配置をやめて、縦並びに戻しますか?')) send({ r: 0, c: 0, cells: [] }, '縦並びに戻しました'); };
 }
 /* 企画の打ち間違いを直す(入れ替えではない。入れ替えは入力画面の「企画を変える」) */
 function amPlanFix(m, pid, closeParent, draw) {
