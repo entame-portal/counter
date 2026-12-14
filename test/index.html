@@ -77,7 +77,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 /* 入力シート: カメラ(数字読み取り)を上に固定して、ブースだけスクロール */
 .sheet .ocrw{position:sticky;top:-16px;z-index:3;background:#151b28;margin:-16px -16px 6px;padding:16px 16px 2px;box-shadow:0 6px 10px -6px rgba(0,0,0,.6)}
 .sheet .ocrw .ocr{margin:0 0 8px}
-.sheet .it{scroll-margin-top:var(--camh,0px);scroll-margin-bottom:12px}
+.sheet .it,.sheet .fld{scroll-margin-top:var(--camh,0px);scroll-margin-bottom:12px}
+.ocr{transition:height .15s ease-out}.sheet.kb .ocr{height:84px}.sheet.kb .chips{min-height:36px}.sheet.kb .bd{border-radius:0}
+.odbg{font:11px/1.35 ui-monospace,Menlo,monospace;color:#9fe0b4;background:#0b1018;border-radius:8px;padding:4px 6px;margin:0 0 6px;white-space:pre-wrap;word-break:break-all}
 @media (max-height:500px){.ocr{height:96px}.chips{min-height:40px}.chip{padding:7px 12px;font-size:16px}}
 /* 今入力しているブース: 青い背景と「入力中」。読み取り候補の入れ先: 緑の枠 */
 .it.act{background:rgba(79,140,255,.10);box-shadow:inset 4px 0 0 var(--acc);border-radius:12px;margin-left:-8px;margin-right:-8px;padding:10px 8px 8px 14px}
@@ -315,7 +317,7 @@ function stHtml(s, it) {
 function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   var useOcr = !!(stream && ocrOn());
-  var h = (useOcr ? '<div class="ocrw"><div class="ocr"><video id="ov" autoplay playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div></div>' : '') +
+  var h = (useOcr ? '<div class="ocrw"><div class="ocr"><video id="ov" autoplay playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' + (ocrDbg() ? '<div class="odbg" id="odbg">読み取りの準備中…</div>' : '') + '</div>' : '') +
     '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
     (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
   m.items.forEach(function (it) {
@@ -333,7 +335,7 @@ function openM(no) {
       '<span class="rsw">' + rsHtml(m, it) + '</span><span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
   });
   h += '<div class="acts"><button type="button" class="btn" id="icl">閉じる</button></div>';
-  var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
+  var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true; vvFit(sh);
   var ins = [].slice.call(sh.querySelectorAll('.fld .in'));
   var itemOf = function (b) { return m.items.filter(function (x) { return x.slot === +b.getAttribute('data-slot'); })[0]; };
   var chk = function (f) {
@@ -434,7 +436,30 @@ function openM(no) {
 }
 
 /* ---------- カウンターの数字の読み取り(スマホの中で。tesseract.js を初めて使うときに読み込む) ---------- */
+/* iPhone/iPad の Safari はキーボードが出ても画面全体の大きさが変わらず、固定した物がキーボードの裏や画面の外に行く。
+ * 見えている範囲(visualViewport)にシートを合わせ続け、キーボードが出ている間はカメラを低くする(kb)。入力中の欄はキーボードの上へ */
+function vvFit(sh) {
+  var vv = window.visualViewport; if (!vv) return;
+  var bd = sh.querySelector('.bd'), raf = 0;
+  var fit = function () {
+    raf = 0;
+    if (!document.body.contains(sh)) { vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on); return; }
+    var kb = vv.height < window.innerHeight * 0.78;
+    sh.style.top = Math.round(vv.offsetTop) + 'px'; sh.style.height = Math.round(vv.height) + 'px'; sh.style.bottom = 'auto';
+    bd.style.maxHeight = Math.round(vv.height * (kb ? 1 : 0.92)) + 'px';
+    if (sh.classList.contains('kb') !== kb) sh.classList.toggle('kb', kb);
+    var ow = sh.querySelector('.ocrw'); if (ow) bd.style.setProperty('--camh', (ow.offsetHeight + 8) + 'px');
+    var a = document.activeElement, f = kb && a && sh.contains(a) && a.closest('.fld');
+    if (f) f.scrollIntoView({ block: 'nearest' });
+  };
+  var on = function () { if (!raf) raf = setTimeout(fit, 16); };
+  vv.addEventListener('resize', on); vv.addEventListener('scroll', on); fit();
+  /* カメラの高さが変わり終わったら、ブースをずらす量も合わせる */
+  var oc0 = sh.querySelector('.ocr'); if (oc0) oc0.addEventListener('transitionend', function () { var ow = sh.querySelector('.ocrw'); if (ow) bd.style.setProperty('--camh', (ow.offsetHeight + 8) + 'px'); });
+}
 function ocrOn() { return sget('ocr') !== 'off'; }
+/* 読み取りの詳細(原因を調べる用): テスト用ページでは最初からオン。メニューで切り替え */
+function ocrDbg() { var v = sget('ocrdbg'); return v ? v === '1' : ENV === 'test'; }
 var TS = null, tsWait = null, ocrRun = 0;
 function tsLoad() {
   if (TS) return Promise.resolve(TS);
@@ -506,11 +531,12 @@ function digitGroups(g, w, h) {
 
 function ocrStop() { ocrRun++; }
 function ocrStart(sh, put) {
-  var run = ++ocrRun, ov = $('ov'), st = $('ost'), ch = $('och'), oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
+  var run = ++ocrRun, dbg = $('odbg'), fps = 0, nf = 0, fT = Date.now(), ov = $('ov'), st = $('ost'), ch = $('och'), oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
   ov.srcObject = stream; vplay(ov);
   if (!TS) st.textContent = '数字の読み取りを準備しています(初回だけ少し時間がかかります)';
   tsLoad().then(function () { if (run === ocrRun) { st.textContent = 'カウンター1つを枠いっぱいに入れてください'; tick(); } })
-    .catch(function (e) { if (run === ocrRun) st.textContent = '自動読み取りは使えません(手で入れてください): ' + e.message; });
+    .catch(function (e) { if (run === ocrRun) { st.textContent = '自動読み取りは使えません(手で入れてください): ' + e.message; if (dbg) dbg.textContent = '部品の読み込みに失敗: ' + e.message; } });
+  if (dbg) dbg.textContent = TS ? '読み取りを始めます' : '読み取りの部品を読み込み中(tesseract.js 5.1.1・数MB)';
   function tick() {
     if (run !== ocrRun || !stream || !document.body.contains(sh)) return;
     if (ov.readyState < 2) return setTimeout(tick, 200);
@@ -519,16 +545,29 @@ function ocrStart(sh, put) {
     var bx = cw * 0.08, by = chh * 0.22, bw = cw * 0.84, bh = chh * 0.56;
     var sx = (bx - offx) / sc, sy = (by - offy) / sc, sw = bw / sc, shh = bh / sc, H = 120, W = Math.min(520, Math.round(sw / shh * H));
     oc.width = W; oc.height = H; ox.drawImage(ov, sx, sy, sw, shh, 0, 0, W, H);
-    var px = ox.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H);
+    var t0 = Date.now(), px = ox.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H);
     for (var i = 0; i < W * H; i++) g[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
-    var gs = digitGroups(g, W, H).slice(0, 3), reads = [];
+    /* 枠の中だけを読む。明るい数字(黒地に白)と暗い数字(白地に黒)の両方で探し、数字の塊が多い方を使う(白地だと数字の中の穴を拾うため) */
+    var gi = new Uint8Array(W * H); for (i = 0; i < W * H; i++) gi[i] = 255 - g[i];
+    var gw = digitGroups(g, W, H), gb = digitGroups(gi, W, H), top = function (a) { return a.reduce(function (m, q) { return Math.max(m, q.n); }, 0); };
+    var mode = top(gb) > top(gw) ? '黒い数字' : '白い数字', gs = mode === '黒い数字' ? gb : gw;
+    gs.sort(function (a, b) { return b.n - a.n; });
+    /* 数字の塊が見つからないときは、枠全体をコントラストを上げて白黒にして、そのまま読む */
+    if (!gs.length) { gs = [whole(g, W, H)]; mode = '枠全体'; }
+    gs = gs.slice(0, 3);
+    var reads = [], raws = [];
     var step = function (k) {
       if (run !== ocrRun) return;
-      if (k >= gs.length) { show(reads); return setTimeout(tick, 250); }
+      if (k >= gs.length) {
+        var why = show(reads); nf++;
+        if (dbg) { var now = Date.now(); if (now - fT > 2000) { fps = nf * 1000 / (now - fT); nf = 0; fT = now; }
+          dbg.textContent = '読み取り中 ' + fps.toFixed(1) + '回/秒・1回' + (now - t0) + 'ms | ' + mode + ' ' + gs.length + 'か所\n生: ' + (raws.length ? raws.join(' / ') : '(なし)') + (why ? '\n' + why : ''); }
+        return setTimeout(tick, 150);
+      }
       var q = gs[k]; gc.width = q.w; gc.height = q.h; var gx = gc.getContext('2d'), id = gx.createImageData(q.w, q.h);
       for (var j = 0; j < q.w * q.h; j++) { id.data[j * 4] = id.data[j * 4 + 1] = id.data[j * 4 + 2] = q.img[j]; id.data[j * 4 + 3] = 255; }
       gx.putImageData(id, 0, 0);
-      TS.recognize(gc).then(function (r) { var d = String(r.data.text || '').replace(/\D/g, ''); if (d.length >= 3) reads.push(Number(d)); step(k + 1); }).catch(function () { step(k + 1); });
+      TS.recognize(gc).then(function (r) { var t = String(r.data.text || '').trim(), d = t.replace(/\D/g, ''); raws.push('"' + t.replace(/\s+/g, ' ').slice(0, 14) + '"'); if (d.length >= 3) reads.push(Number(d)); step(k + 1); }).catch(function (e) { raws.push('エラー ' + (e && e.message || e)); step(k + 1); });
     };
     step(0);
   }
@@ -538,11 +577,13 @@ function ocrStart(sh, put) {
   function show(reads) {
     var flds = [].slice.call(sh.querySelectorAll('.fld')).filter(function (f) { return !f.querySelector('.in').readOnly && f.querySelector('.in').value === ''; });
     var sel = sh.querySelector('.fld.sel');
+    var why = [];
     reads.forEach(function (n) {
       var fit = flds.filter(function (f) { var b = f.getAttribute('data-base'); return b === '' ? f === sel : n >= Number(b) && n - Number(b) <= 5000; });
       fit.sort(function (a, b) { return (b === sel) - (a === sel) || (n - Number(a.getAttribute('data-base'))) - (n - Number(b.getAttribute('data-base'))); });
-      if (!fit[0]) return;
+      if (!fit[0]) { why.push(fmt(n) + ' は合う欄なし' + (sel && sel.getAttribute('data-base') !== '' ? '(入力中の欄の前回 ' + fmt(Number(sel.getAttribute('data-base'))) + '。前回以上・増え5,000以内だけ)' : '')); return; }
       var k = fit[0].getAttribute('data-k'), v = V[k] || (V[k] = {}); v[n] = (v[n] || 0) + 1;
+      why.push(fmt(n) + ' → ' + fit[0].closest('.it').querySelector('.h b').textContent.slice(0, 8) + ' ' + v[n] + '回目' + (v[n] < 2 ? '(2回で候補)' : ''));
     });
     var out = [];
     flds.forEach(function (f) {
@@ -554,11 +595,22 @@ function ocrStart(sh, put) {
       var f = o.f, b = f.getAttribute('data-base'), lab = f.closest('.it').querySelector('.h b').textContent, k = f.querySelector('.k').textContent;
       return '<button type="button" class="chip" data-i="' + i + '">' + fmt(o.n) + '<small>→ ' + esc(many ? lab.slice(0, 10) + ' ' + k : k) + (b !== '' ? ' (+' + fmt(o.n - Number(b)) + ')' : '') + '</small></button>';
     }).join('');
-    if (html === last) return;
+    if (html === last) return why.join('\n');
     last = html; ch.innerHTML = html;
     sh.querySelectorAll('.fld.cand,.it.cand').forEach(function (x) { x.classList.remove('cand'); });
     out.forEach(function (o) { o.f.classList.add('cand'); o.f.closest('.it').classList.add('cand'); });
     ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; delete V[o.f.getAttribute('data-k')]; last = ''; ch.innerHTML = ''; sh.querySelectorAll('.fld.cand,.it.cand').forEach(function (x) { x.classList.remove('cand'); }); put(o.f, o.n); }; });
+    return why.join('\n');
+  }
+  /* 枠全体を読む(数字の塊が見つからないとき): コントラストを伸ばし、大津の方法で白黒に。多い方の色を地(白)にする */
+  function whole(g, w, h) {
+    var hist = new Array(256).fill(0), i, lo = 255, hi = 0; for (i = 0; i < w * h; i++) { hist[g[i]]++; if (g[i] < lo) lo = g[i]; if (g[i] > hi) hi = g[i]; }
+    var tot = w * h, sum = 0, sb = 0, wb = 0, best = 0, th = 128; for (i = 0; i < 256; i++) sum += i * hist[i];
+    for (i = 0; i < 256; i++) { wb += hist[i]; if (!wb) continue; var wf = tot - wb; if (!wf) break; sb += i * hist[i]; var mb = sb / wb, mf = (sum - sb) / wf, bt = wb * wf * (mb - mf) * (mb - mf); if (bt > best) { best = bt; th = i; } }
+    var dark = 0; for (i = 0; i < tot; i++) if (g[i] <= th) dark++;
+    var inv = dark > tot / 2, img = new Uint8Array(tot); /* 地が暗い(白い数字)なら反転して、白地に黒い数字にする */
+    for (i = 0; i < tot; i++) { var on = g[i] > th; img[i] = (inv ? on : !on) ? 0 : 255; }
+    return { w: w, h: h, img: img };
   }
 }
 
@@ -756,6 +808,7 @@ $('mnu').onclick = function () {
     '<button class="btn sub" type="button" data-m="r">設定を読み直す</button>' +
     '<button class="btn sub" type="button" data-m="p">QRラベルを印刷する</button>' +
     '<button class="btn sub" type="button" data-m="c">数字の自動読み取り: ' + (ocrOn() ? 'オン(押すとオフ)' : 'オフ(押すとオン)') + '</button>' +
+    '<button class="btn sub" type="button" data-m="g">読み取りの詳細表示: ' + (ocrDbg() ? 'オン(押すとオフ)' : 'オフ(押すとオン)') + '</button>' +
     '<button class="btn sub" type="button" data-m="o">ログアウト</button>' +
     '<button class="btn" type="button" data-m="x">閉じる</button></div>';
   document.body.appendChild(sh);
@@ -763,6 +816,7 @@ $('mnu').onclick = function () {
     var b = e.target.closest('[data-m]'); if (!b && e.target !== sh) return; sh.remove(); if (!b) return;
     var a = b.getAttribute('data-m');
     if (a === 'a') adminMode(); else if (a === 'r') load(); else if (a === 'p') printLabels();
+    else if (a === 'g') { sset('ocrdbg', ocrDbg() ? '0' : '1'); toast('読み取りの詳細表示を' + (ocrDbg() ? 'オン' : 'オフ') + 'にしました'); }
     else if (a === 'c') { sset('ocr', ocrOn() ? 'off' : ''); toast('数字の自動読み取りを' + (ocrOn() ? 'オン' : 'オフ') + 'にしました'); }
     else if (a === 'o') { if (Q.length && !confirm('送信待ちが ' + Q.length + '件あります。ログアウトしても端末には残り、次にログインしたときに送ります。')) return; sset('t', ''); sset('data', ''); sset('adm', ''); D = null; showLogin(); }
   };
