@@ -27,7 +27,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .btn{display:block;width:100%;padding:14px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:17px;margin-top:14px}
 .btn.sub{background:transparent;border:1px solid var(--line);color:var(--tx);font-weight:700}
 .msg{color:var(--er);font-size:14px;margin-top:10px;min-height:1em}
-.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:58vh;margin:0 auto}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:58vh;max-height:58dvh;margin:0 auto}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
 .cam .frame{position:absolute;inset:18% 15%;border:3px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.25)}
 .cam .st{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}
@@ -42,9 +42,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .mi.done .no,.mi.keep .no{color:var(--ok)}.mi.yet .no{color:var(--mut)}
 .ms{flex:0 0 auto;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap}.ms.yet{background:#2a3245;color:var(--mut)}.ms.part{background:rgba(245,165,36,.18);color:var(--wa)}.ms.ok{background:rgba(47,191,113,.18);color:var(--ok)}
 .flt{display:flex;gap:8px;align-items:center;margin:4px 0 2px}.flt .sp{flex:1}.fb{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 10px;font-size:13px;max-width:45vw}.fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
+.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-.sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .sheet h2{margin:0 0 4px;font-size:22px}
 .sheet .sub{color:var(--mut);font-size:13px}
 .warnbox{background:#3a2a07;border:1px solid var(--wa);color:#ffd48a;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin-top:10px}
@@ -75,6 +75,16 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .chips .raw{color:var(--mut);font-size:12px}
 .fld.sel .k{color:var(--acc)}.fld.sel .in{border-color:var(--acc);box-shadow:0 0 0 2px rgba(79,140,255,.35)}
 .envbar{background:var(--wa);color:#111;text-align:center;font-size:12px;font-weight:800;padding:3px}
+/* iPad・横向き: 画面が広いときはカメラ(左)と台の一覧(右)を並べる。カメラは上に貼り付けて、一覧だけスクロール */
+@media (min-width:900px),(orientation:landscape) and (min-width:560px){
+.wrap:has(> .two){max-width:1100px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.two .cam{position:sticky;top:64px;width:100%;aspect-ratio:auto;height:calc(100vh - 90px);height:calc(100dvh - 90px);max-height:none}
+.two .lst{margin-top:0}
+.sheet .bd{max-width:720px}
+}
+/* iPad 縦向き: カメラを少し低くして一覧が見えるように */
+@media (min-width:700px) and (orientation:portrait){.cam{max-height:48vh;max-height:48dvh}}
 /* QRラベル印刷 */
 #print{display:none}
 @media print{
@@ -197,8 +207,8 @@ function main() {
   var ms = D.machines.filter(req), done = ms.filter(isDone);
   $('tst').innerHTML = esc(D.store) + '店・' + md(today()) + ' <span class="pill ' + (done.length === ms.length && ms.length ? 'ok' : '') + '">済 ' + done.length + '/' + ms.length + '台</span>';
   if (!$('cam')) {
-    $('app').innerHTML = '<div id="cam" class="cam"><div class="camoff" id="camoff"><div>カメラを使って筐体のQRを読みます</div><button class="btn" style="width:auto;padding:12px 22px" type="button" onclick="startCam()">カメラを起動</button></div><video id="vid" class="hide" playsinline muted></video><div class="frame hide" id="frm"></div><div class="st" id="cst"></div></div>' +
-      '<div class="lst" id="lst2"></div>';
+    $('app').innerHTML = '<div class="two"><div id="cam" class="cam"><div class="camoff" id="camoff"><div>カメラを使って筐体のQRを読みます</div><button class="btn" style="width:auto;padding:12px 22px" type="button" onclick="startCam()">カメラを起動</button></div><video id="vid" class="hide" autoplay playsinline muted></video><div class="frame hide" id="frm"></div><div class="st" id="cst"></div></div>' +
+      '<div class="lst" id="lst2"></div></div>';
     if (sget('camok')) startCam();
   }
   drawList();
@@ -241,9 +251,13 @@ function startCam() {
     stream = s; sset('camok', '1');
     var v = $('vid'); if (!v) return stopCam();
     v.srcObject = s; v.classList.remove('hide'); $('frm').classList.remove('hide'); $('camoff').classList.add('hide');
-    v.play(); scanOn = true; $('cst').textContent = 'QRを枠に入れてください'; loop();
+    vplay(v); var o2 = $('ov'); if (o2) { o2.srcObject = s; vplay(o2); } /* 入力画面の数字読み取りの映像もつなぎ直す */
+    scanOn = true; $('cst').textContent = 'QRを枠に入れてください'; loop();
   }).catch(function (e) { sset('camok', ''); $('cst').textContent = 'カメラを使えません: ' + (e.name === 'NotAllowedError' ? 'カメラの許可をオンにしてください' : e.message); });
 }
+/* iPhone/iPad の Safari: play() は失敗することがある(許可待ち・裏に回った等)。失敗しても次に画面を触ったときにもう一度 */
+function vplay(v) { var p = v && v.play && v.play(); if (p && p.catch) p.catch(function () { document.addEventListener('touchend', function f() { document.removeEventListener('touchend', f); if (v.isConnected) v.play().catch(function () {}); }); }); }
+function camAlive() { return stream && stream.getVideoTracks().some(function (t) { return t.readyState === 'live'; }); }
 function stopCam() { scanOn = false; if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
 function loop() {
   if (!scanOn) return;
@@ -291,7 +305,7 @@ function stHtml(s, it) {
 function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   var useOcr = !!(stream && ocrOn());
-  var h = (useOcr ? '<div class="ocr"><video id="ov" playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' : '') +
+  var h = (useOcr ? '<div class="ocr"><video id="ov" autoplay playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' : '') +
     '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
     (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
   m.items.forEach(function (it) {
@@ -380,6 +394,7 @@ function openM(no) {
     var open = [].slice.call(sh.querySelectorAll('.it[data-slot]:not(.lock)')).filter(function (b) { return [].some.call(b.querySelectorAll('.in'), function (x) { return x.value !== ''; }); });
     if (open.length && !confirm('保存していない数字があります(欄が全部入っていないか、確認待ち)。閉じると消えます。閉じますか?')) return;
     ocrStop(); sh.remove(); sheetOpen = false; curSheet = null; lastAt = Date.now(); drawList(); main();
+    var mv = $('vid'); if (mv && stream) { if (camAlive()) vplay(mv); else { stopCam(); startCam(); } }
   };
   curSheet = { refresh: function () { [].forEach.call(sh.querySelectorAll('.it[data-slot]'), paint); } };
   $('icl').onclick = close;
@@ -472,7 +487,7 @@ function digitGroups(g, w, h) {
 function ocrStop() { ocrRun++; }
 function ocrStart(sh, put) {
   var run = ++ocrRun, ov = $('ov'), st = $('ost'), ch = $('och'), oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true }), gc = document.createElement('canvas');
-  ov.srcObject = stream; ov.play();
+  ov.srcObject = stream; vplay(ov);
   if (!TS) st.textContent = '数字の読み取りを準備しています(初回だけ少し時間がかかります)';
   tsLoad().then(function () { if (run === ocrRun) { st.textContent = 'カウンター1つを枠いっぱいに入れてください'; tick(); } })
     .catch(function (e) { if (run === ocrRun) st.textContent = '自動読み取りは使えません(手で入れてください): ' + e.message; });
