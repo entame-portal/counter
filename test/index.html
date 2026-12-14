@@ -85,6 +85,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .grd.c3 .fld .in,.grd.c4 .fld .in{font-size:19px;padding:8px 1px;min-height:48px;min-width:0;text-align:center;letter-spacing:0}
 .grd.c3 .fld .pv,.grd.c4 .fld .pv{font-size:10px;justify-content:center;text-align:center}
 .grd .fld .pv{flex-wrap:wrap;font-size:11px;gap:0 6px}.grd .fld .pv .df{font-size:15px}
+/* 3行以上(ミニクレ=4行×2列など): 縦を詰めて、下の行も見えるようにする */
+.grd.r3,.grd.r4{gap:6px}.grd.r3 .fld,.grd.r4 .fld{padding:5px 6px;gap:2px}.grd.r3.c2 .fld .in,.grd.r4.c2 .fld .in{font-size:22px;padding:4px 10px;min-height:44px}.grd.r3 .fld .pv,.grd.r4 .fld .pv{line-height:1.3}.grd.r3 .fld .pv .df,.grd.r4 .fld .pv .df{font-size:13px}
 .grd .gx{border:1px dashed var(--line);border-radius:12px;min-height:60px}
 .grd .fld.sel{border-color:var(--acc);background:rgba(79,140,255,.10)}
 .bn{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;text-align:center;line-height:18px;flex:0 0 auto}
@@ -339,7 +341,7 @@ function openM(no) {
     m.items.forEach(function (it) { it.ks.forEach(function (k) { have[it.slot + ':' + k] = it; }); });
     lay.cells.forEach(function (x) { if (x && have[x] && !used[x]) { used[x] = 1; cells.push(fldH(have[x], x.split(':')[1], 1)); } else cells.push('<div class="gx"></div>'); });
     m.items.forEach(function (it) { it.ks.forEach(function (k) { if (!used[it.slot + ':' + k]) cells.push(fldH(it, k, 1)); }); });
-    h += '<div class="grd c' + lay.c + '" style="grid-template-columns:repeat(' + lay.c + ',minmax(0,1fr))">' + cells.join('') + '</div>';
+    h += '<div class="grd r' + lay.r + ' c' + lay.c + '" style="grid-template-columns:repeat(' + lay.c + ',minmax(0,1fr))">' + cells.join('') + '</div>';
   }
   m.items.forEach(function (it) {
     var s = itState(m, it), canKeep = it.ks.every(function (k) { var b = baseOf(D.last[m.no + '|' + it.slot + '|' + k] || null, t); return b !== '' && b != null; });
