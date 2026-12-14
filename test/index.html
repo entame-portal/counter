@@ -64,7 +64,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .bst{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#2a3245;color:var(--mut);white-space:nowrap}.bst.ok{background:rgba(47,191,113,.18);color:var(--ok)}.bst.wa{background:rgba(245,165,36,.18);color:var(--wa)}
 .ba{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ba .sp{flex:1}
 .sb{border:1px solid var(--line);background:#222a3b;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700}
-.rsw{display:inline-flex;align-items:center;gap:8px}.it.done .kp{display:none}.fld.sv .in{border-color:rgba(47,191,113,.45)}
+.rsw{display:inline-flex;align-items:center;gap:8px}.it.done .kp{display:none}.fld.sv .in{border-color:rgba(47,191,113,.45)}.fld.dr .in{border-color:var(--wa)}
+/* 「保存して閉じる」はいつも下に見える */
+.acts.stick{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:16px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);background:#151b28;border-top:1px solid var(--line);z-index:2}.sheet .fld .in{scroll-margin-bottom:96px}
 .bw{background:#3a2a07;border:1px solid var(--wa);color:#ffd48a;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin-top:8px}.bw .sb{margin-left:8px;color:var(--tx)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:700;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
 .fld.sel .k{color:var(--acc)}.fld.sel .in{border-color:var(--acc);box-shadow:0 0 0 2px rgba(79,140,255,.35)}
@@ -206,13 +208,6 @@ function baseLab(o, t) {
   if (o.d === t) return o.pv === '' || o.pv == null ? '前回なし' : '前回 ' + fmt(o.pv) + (o.z ? '(リセットだった)' : o.pd ? '(' + md(o.pd) + ')' : '');
   return '前回 ' + fmt(baseOf(o, t)) + '(' + md(o.d) + (o.rs && o.rs === o.d ? 'リセット' : '') + ')';
 }
-/* 自販機の「リセット」: その日の累計を入れてから押す(回収してカウンターが0に戻った日) */
-function rsHtml(m, it) {
-  if (it.kind !== '自販機') return '';
-  var t = today(), o = D.last[m.no + '|' + it.slot + '|c'];
-  if (!o || o.d !== t) return '';
-  return o.rs === t ? '<span class="bst ok">リセット済(次は前回0)</span><button type="button" class="lnk rsu">取り消す</button>' : '<button type="button" class="sb rsb">リセット(回収した)</button>';
-}
 /* カウンターなし(その日の売上を直接入れる)は任意: 済/未・未の件数・警告には数えない */
 function opt(it) { return it.kind === 'カウンターなし'; }
 function req(m) { return m.items.some(function (it) { return !opt(it); }); }
@@ -250,7 +245,9 @@ function drawList() {
   var vis = D.machines.filter(function (m) { return itsOf(m).length; }), visR = vis.filter(function (m) { return !/^opt/.test(stOf(m)); }), yetN = visR.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
   var list = FY ? vis.filter(function (m) { var s = stOf(m); return s === 'yet' || s === 'part'; }) : vis;
   var BAD = { yet: '<span class="ms yet">未</span>', part: '<span class="ms part">一部</span>', done: '<span class="ms ok">✓ 済</span>', keep: '<span class="ms ok">✓ 据え置き</span>', opt: '<span class="ms">任意</span>', optd: '<span class="ms ok">✓ 入力済</span>' };
-  var row = function (m) { var s = stOf(m); return '<button type="button" class="mi ' + s + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.place) + (m.place ? '｜' : '') + esc(itsOf(m).map(function (i) { return i.name; }).join('・')) + '</small></span>' + BAD[s] + '</button>'; };
+  var dr = drafts(), t = today();
+  var badge = function (m, s) { if (dr[D.store + ':' + m.no]) return '<span class="ms part">未保存</span>'; return BAD[s] + (Q.some(function (x) { return x.d === t && x.no === m.no; }) ? '<span class="ms part">送信待ち</span>' : ''); };
+  var row = function (m) { var s = stOf(m); return '<button type="button" class="mi ' + s + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.place) + (m.place ? '｜' : '') + esc(itsOf(m).map(function (i) { return i.name; }).join('・')) + '</small></span>' + badge(m, s) + '</button>'; };
   var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + visR.length + '台</span></div>';
   if (!D.machines.length) h += '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>';
   else if (!list.length) h += '<div class="card">' + (FY ? 'まだの台はありません' : 'この部門の台はありません') + '</div>';
@@ -304,23 +301,29 @@ function onCode(code) {
   openM(mc.no);
 }
 
-/* ---------- 入力: ブースごとに自動で保存(まとめ保存ボタンなし) ----------
- * ブースの欄が全部埋まって欄を離れたら(Enter でも)、そのブースだけ端末に保存して裏で送る。
- * 前回より小さいときだけ自動では保存せず「この数字で保存」を押してもらう(増え方は問わない)。
- * 開いている間は保存したブースも鍵をかけず、打ち直せば上書き保存する。今日入力した台を開き直す(再スキャンする)ときだけ、
- * 入っている数字を見せて「続けて直す」を確かめる(別の人・あとで来た人の誤上書きを防ぐ) */
+/* ---------- 入力: 「閉じる」でまとめて保存 ----------
+ * 欄を離れても保存しない。「閉じる」を押したときに、その台の全ブースの変わった欄だけをまとめて端末に保存し、裏で送る(埋めた分だけ。空欄は保存しない)。
+ * 前回より小さい数字は「この数字でOK」を押すまで保存できない。開いている間は何度でも打ち直せる。
+ * 今日入力した台を開き直す(再スキャンする)ときは、入っている数字を見せて「続けて直す」を確かめる(別の人・あとで来た人の誤上書きを防ぐ)。
+ * 入力途中の数字は端末に下書きとして残し(送らない)、閉じずに抜けても同じ日に開き直すと戻る。閉じる以外で抜けるときは確認する */
 var curSheet = null;
 function itKeys(m, it) { return it.ks.map(function (k) { return m.no + '|' + it.slot + '|' + k; }); }
+/* 下書き: {店:筐体番号 → {d:日付, v:{キー:打った数字}, b:{枠:{ok,keep,zero,rs}}}}。日付が変わったら捨てる */
+function drafts() { var o; try { o = JSON.parse(sget('draft') || '{}'); } catch (e) { o = {}; } var t = today(); Object.keys(o).forEach(function (k) { if (o[k].d !== t) delete o[k]; }); return o; }
+function setDraft(no, dr) { var o = drafts(), k = D.store + ':' + no; if (dr) o[k] = dr; else delete o[k]; sset('draft', Object.keys(o).length ? JSON.stringify(o) : ''); }
+function getDraft(no) { return drafts()[D.store + ':' + no] || null; }
 function itState(m, it) {
   var t = today(), ks = itKeys(m, it);
   var pend = Q.some(function (x) { return x.d === t && x.no === m.no && x.slot === it.slot; });
-  var done = ks.length > 0 && ks.every(function (k) { return D.last[k] && D.last[k].d === t; });
+  var n = ks.filter(function (k) { return D.last[k] && D.last[k].d === t; }).length;
+  var done = ks.length > 0 && n === ks.length;
   var keep = done && ks.every(function (k) { return D.last[k].m === 'keep'; });
-  return { done: done, pend: pend, keep: keep };
+  return { done: done, part: !done && n > 0, pend: pend, keep: keep };
 }
 function stHtml(s, it) {
-  if (!s.done) return '<span class="bst">' + (it && opt(it) ? '任意' : '未入力') + '</span>';
-  return '<span class="bst ' + (s.pend ? 'wa' : 'ok') + '">' + (s.keep ? '据え置き・' : '') + (s.pend ? '送信待ち' : '保存済') + '</span>';
+  if (s.dirty) return '<span class="bst wa">' + (s.keepNew ? '据え置き・' : '') + '未保存</span>';
+  if (!s.done && !s.part) return '<span class="bst">' + (it && opt(it) ? '任意' : '未入力') + '</span>';
+  return '<span class="bst ' + (s.pend ? 'wa' : 'ok') + '">' + (s.keep ? '据え置き・' : '') + (s.pend ? '送信待ち' : s.done ? '保存済' : '一部保存') + '</span>';
 }
 /* 今日もう入力した台を開き直すときの確認(今日の数字と前回を見せる) */
 function askAgain(m) {
@@ -332,7 +335,7 @@ function askAgain(m) {
     }).join('') + '</div>';
   }).join('');
   var sh = document.createElement('div'); sh.className = 'sheet';
-  sh.innerHTML = '<div class="bd"><h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="warnbox">この台は今日もう入力しています。数字を直すときや続きを入れるときは「続けて直す」を押してください。</div>' + rows +
+  sh.innerHTML = '<div class="bd"><h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="warnbox">この台は今日もう入力しています。数字を直すときや続きを入れるときは「続けて直す」を押してください。' + (getDraft(m.no) ? '<br>保存していない下書きもあります(続けて直すと戻ります)。' : '') + '</div>' + rows +
     '<div class="acts"><button type="button" class="btn sub" id="agn">やめる</button><button type="button" class="btn" id="agy">続けて直す</button></div></div>';
   document.body.appendChild(sh); sheetOpen = true;
   var quit = function () { sh.remove(); sheetOpen = false; lastAt = Date.now(); };
@@ -344,13 +347,13 @@ function askAgain(m) {
 function openM(no, ok) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   if (again && !ok) return askAgain(m);
-  var h = '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存</div>' +
-    (again ? '<div class="sub">今日入れた数字は、そのまま打ち直せます(欄を離れると上書き保存)</div>' : '');
+  var h = '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・下の「保存して閉じる」でこの台をまとめて保存します</div>' +
+    (again ? '<div class="sub">今日入れた数字は、そのまま打ち直せます</div>' : '') + '<div id="drmsg"></div>';
   /* 欄1つ分。grid=配置のマスに置くとき(ブースの番号と名前を小さく付ける) */
   var fldH = function (it, k, grid) {
-    var s = itState(m, it), key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
+    var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
     var lab = it.kind === '自販機' ? '累計金額(円)' : KLAB[k];
-    return '<div class="fld' + (s.done ? ' sv' : '') + '" data-slot="' + it.slot + '" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' +
+    return '<div class="fld" data-slot="' + it.slot + '" data-k="' + key + '" data-base="' + esc(base) + '" data-base0="' + esc(base) + '" data-kind="' + k + '"><span class="k">' +
       (grid ? '<span class="bn">' + it.slot + '</span><span class="gn">' + esc(it.name) + '</span><b>' + (it.kind === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '</b>' : lab) + '</span>' +
       '<input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '">' +
       '<div class="pv"><span class="pl">' + (opt(it) ? (grid ? '任意' : 'その日の売上をそのまま入れます(任意)') : baseLab(o, t)) + '</span><span class="df"></span></div></div>';
@@ -366,107 +369,210 @@ function openM(no, ok) {
   }
   m.items.forEach(function (it) {
     var s = itState(m, it), canKeep = it.ks.every(function (k) { var b = baseOf(D.last[m.no + '|' + it.slot + '|' + k] || null, t); return b !== '' && b != null; });
-    h += '<div class="it' + (s.done ? ' done' : '') + (lay ? ' gb' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + (lay ? '<span class="bn">' + it.slot + '</span> ' : '') + esc(it.name) + '</b><span class="hs">' + stHtml(s, it) + '</span></div>' +
+    h += '<div class="it' + (lay ? ' gb' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + (lay ? '<span class="bn">' + it.slot + '</span> ' : '') + esc(it.name) + '</b><span class="hs"></span></div>' +
       '<small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.kind === 'ラクチャレ' && it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : ''].filter(String).join('・')) + '</small>';
     if (!lay) h += '<div class="flds">' + it.ks.map(function (k) { return fldH(it, k); }).join('') + '</div>';
     h += '<div class="bm"></div><div class="ba">' +
       (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
-      '<span class="rsw">' + rsHtml(m, it) + '</span><span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
+      '<span class="rsw"></span><span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
   });
-  h += '<div class="acts"><button type="button" class="btn" id="icl">閉じる</button></div>';
+  h += '<div id="imsg2" class="msg" style="color:var(--ok)"></div><div class="acts stick"><button type="button" class="btn" id="icl">閉じる</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
+  if (!history.state || !history.state.ic) history.pushState({ ic: 1 }, ''); /* 「戻る」で黙って抜けないように */
   var ins = [].slice.call(sh.querySelectorAll('.fld .in'));
+  var booths = [].slice.call(sh.querySelectorAll('.it[data-slot]'));
   var itemOf = function (b) { return m.items.filter(function (x) { return x.slot === +b.getAttribute('data-slot'); })[0]; };
   /* ブース(.it)とその欄(.fld)は data-slot でつなぐ(配置のときは欄がブースの外のマスにあるため) */
   var fldsOf = function (b) { return [].slice.call(sh.querySelectorAll('.fld[data-slot="' + b.getAttribute('data-slot') + '"]')); };
   var boothOf = function (f) { return sh.querySelector('.it[data-slot="' + f.getAttribute('data-slot') + '"]'); };
-  /* 欄の数字が、保存してある今日の数字と同じか(今日まだなら、空のときだけ同じ) */
-  var same = function (f) { var o = D.last[f.getAttribute('data-k')], sv = o && o.d === t ? String(o.v) : '', v = f.querySelector('.in').value; return v === sv || (v !== '' && sv !== '' && +v === +sv); };
-  var unsaved = function (b) { return fldsOf(b).some(function (f) { return !same(f); }); };
+  /* ブースごとの確認の状態: ok=小さい数字でよい、keep=据え置き、zero=リセットだった(前回0で計算)、rs=リセットの押し下げ(1/0。未指定は保存済みのまま) */
+  var B = {}; m.items.forEach(function (it) { B[it.slot] = {}; });
+  var st = function (b) { return B[b.getAttribute('data-slot')]; };
+  var valOf = function (f) { return f.querySelector('.in').value; };
+  var savedV = function (f) { var o = D.last[f.getAttribute('data-k')]; return o && o.d === t ? String(o.v) : ''; };
+  var changed = function (f) { var v = valOf(f), sv = savedV(f); return v !== '' && (sv === '' || +v !== +sv); };
+  var savedRs = function (b) { var o = D.last[m.no + '|' + b.getAttribute('data-slot') + '|c']; return o && o.d === t && o.rs === t ? 1 : 0; };
+  var hasC = function (b) { var f = fldsOf(b)[0]; return valOf(f) !== '' || savedV(f) !== ''; };
+  var rsDirty = function (b) { var p = st(b).rs; return p !== undefined && p !== savedRs(b) && hasC(b); };
+  var boothDirty = function (b) { return fldsOf(b).some(changed) || rsDirty(b); };
+  var dirty = function () { return booths.some(boothDirty); };
+  var needOk = function (b) { return !st(b).ok && fldsOf(b).some(function (f) { return f.classList.contains('bad') && changed(f); }); };
   var chk = function (f) {
-    var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), k = f.getAttribute('data-kind'), df = f.querySelector('.df');
+    var inp = f.querySelector('.in'), v = inp.value.replace(/[^\d]/g, ''), b = f.getAttribute('data-base'), df = f.querySelector('.df');
     if (inp.value !== v) inp.value = v;
     f.classList.remove('bad'); df.textContent = '';
     if (v === '' || b === '') return;
     var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
     if (d < 0) f.classList.add('bad');
   };
-  var paint = function (b) { var it = itemOf(b), st = itState(m, it); b.classList.toggle('done', st.done); fldsOf(b).forEach(function (f) { f.classList.toggle('sv', st.done); }); b.querySelector('.hs').innerHTML = stHtml(st, it); b.querySelector('.rsw').innerHTML = rsHtml(m, it); };
-  var nextEmpty = function () { return ins.filter(function (x) { return x.value === ''; })[0]; };
-  /* そのブースを保存。force=確認済み(警告を越えて保存)、keep=据え置き、zero=リセットだった(自販機: 前回を0にして計算) */
-  var saveB = function (b, force, keep, zero) {
-    var it = itemOf(b), fs = fldsOf(b), msg = b.querySelector('.bm');
-    var wasDone = itState(m, it).done;
-    if (fs.some(function (f) { return f.querySelector('.in').value === ''; })) {
-      if (wasDone) msg.innerHTML = '<div class="bw">空欄があるので保存していません(前に保存した数字のままです)</div>';
-      return;
-    }
-    if (!keep && !zero && !unsaved(b)) return;
-    /* 前回以上(差0を含む)はそのまま保存。前回より小さいときだけ止める(打ち間違い・カウンターのリセット) */
-    var bad = fs.some(function (f) { return f.classList.contains('bad') && !same(f); }); /* 確かめて保存した数字は聞き直さない */
-    if (bad && !force && m.lay) toast('ブース' + it.slot + ': 前回より小さい数字です。下の確認を押してください');
-    if (bad && !force) { msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください<button type="button" class="sb fc">この数字で保存</button>' + (it.kind === '自販機' ? '<button type="button" class="sb fz">リセットだった(前回0で計算)</button>' : '') + '</div>'; return; }
-    var at = new Date().toISOString(), dev = devId();
-    fs.forEach(function (f) {
-      var p = f.getAttribute('data-k').split('|');
-      var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: it.slot, pid: it.id, k: p[2], v: Number(f.querySelector('.in').value), at: at, dev: dev };
-      if (keep) x.m = 'keep';
-      if (zero) { x.z = 1; f.setAttribute('data-base', '0'); }
-      Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x);
-      chk(f); if (!opt(it)) f.querySelector('.pl').innerHTML = baseLab(D.last[f.getAttribute('data-k')], t);
-    });
-    msg.innerHTML = ''; paint(b);
-    saveQ(); sset('data', JSON.stringify(D)); send(); beep();
-    /* 次の欄へ進むのは初めて保存したときだけ(打ち直しでは、押した欄から動かさない) */
-    var nx = nextEmpty(); if (!wasDone) { if (nx) nx.focus(); else selF(null); }
-    if (!nx && isDone(m)) $('imsg2').textContent = 'この台は全部入りました。「閉じる」で次の台へ';
+  var rsBtn = function (b) {
+    if (itemOf(b).kind !== '自販機' || !hasC(b)) return '';
+    var p = st(b).rs, cur = p !== undefined ? p : savedRs(b);
+    if (cur) return '<span class="bst ' + (rsDirty(b) ? 'wa">リセット予定(閉じると保存)' : 'ok">リセット済(次は前回0)') + '</span><button type="button" class="lnk rsu">取り消す</button>';
+    return '<button type="button" class="sb rsb">リセット(回収した)</button>';
   };
-  sh.querySelector('.acts').insertAdjacentHTML('beforebegin', '<div id="imsg2" class="msg" style="color:var(--ok)"></div>');
-  ins.forEach(function (inp, i) {
-    var f = inp.closest('.fld'), b = boothOf(f); chk(f);
-    inp.oninput = function () { chk(f); b.querySelector('.bm').innerHTML = ''; };
-    inp.onchange = function () { saveB(b); };
-    inp.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var nx = ins[i + 1]; if (nx) nx.focus(); else inp.blur(); };
-  });
-  [].slice.call(sh.querySelectorAll('.it[data-slot]')).forEach(function (b) {
-    var kp = b.querySelector('.kp');
-    if (kp) kp.onclick = function () {
-      fldsOf(b).forEach(function (f) { f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
-      saveB(b, true, true);
-    };
-    b.querySelector('.bm').onclick = function (e) { if (e.target.closest('.fc')) saveB(b, true); if (e.target.closest('.fz')) saveB(b, true, false, true); };
-    /* 自販機のリセット/取り消し(送信待ちに入れて、電波が無くても後で送る) */
-    b.querySelector('.rsw').onclick = function (e) {
-      var on = e.target.closest('.rsb') ? 1 : e.target.closest('.rsu') ? 0 : -1; if (on < 0) return;
-      if (on && !confirm('回収してカウンターが0に戻りましたか?\n今日の売上は今の差のまま残り、次の入力は前回0から数えます。')) return;
-      var it = itemOf(b), x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: it.slot, pid: it.id, k: 'rs', v: on, at: new Date().toISOString(), dev: devId() };
-      Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === 'rs'); }); Q.push(x); setLast(x);
-      paint(b); saveQ(); sset('data', JSON.stringify(D)); send();
-      toast(on ? 'リセットしました(次は前回0から)' : 'リセットを取り消しました');
-    };
-  });
-  var close = function () {
-    var open = [].slice.call(sh.querySelectorAll('.it[data-slot]')).filter(unsaved);
-    if (open.length && !confirm('保存していない数字があります(欄が全部入っていないか、確認待ち)。閉じると消えます。閉じますか?')) return;
+  var paint = function (b) {
+    var it = itemOf(b), s = itState(m, it); s.dirty = boothDirty(b); s.keepNew = st(b).keep;
+    b.classList.toggle('done', s.done || s.part); /* 保存した数字があるブースには据え置きを出さない */
+    fldsOf(b).forEach(function (f) { f.classList.toggle('dr', changed(f)); f.classList.toggle('sv', !changed(f) && savedV(f) !== '' && valOf(f) !== ''); });
+    b.querySelector('.hs').innerHTML = stHtml(s, it); b.querySelector('.rsw').innerHTML = rsBtn(b);
+    $('icl').textContent = dirty() ? '保存して閉じる' : '閉じる';
+  };
+  /* ブースの下の案内: 小さい数字の確認、空欄の説明 */
+  var note = function (b) {
+    var s = st(b), msg = b.querySelector('.bm'), it = itemOf(b);
+    if (needOk(b)) msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください(違うときは直すか、欄を空にしてください)<button type="button" class="sb fc">この数字でOK</button>' + (it.kind === '自販機' ? '<button type="button" class="sb fz">リセットだった(前回0で計算)</button>' : '') + '</div>';
+    else if (s.zero) msg.innerHTML = '<div class="sub">リセットだった(前回0)として保存します</div>';
+    else if (s.ok && !s.keep) msg.innerHTML = '<div class="sub">確認済み。この数字で保存します</div>';
+    else if (fldsOf(b).some(function (f) { return valOf(f) === '' && savedV(f) !== ''; })) msg.innerHTML = '<div class="bw">空欄は保存しません(前に保存した数字のままです)</div>';
+    else msg.innerHTML = '';
+  };
+  var keepDraft = function () {
+    if (!dirty()) return setDraft(m.no, null);
+    var v = {}, bs = {};
+    booths.forEach(function (b) { if (!boothDirty(b)) return; fldsOf(b).forEach(function (f) { if (changed(f)) v[f.getAttribute('data-k')] = valOf(f); }); bs[b.getAttribute('data-slot')] = st(b); });
+    setDraft(m.no, { d: t, v: v, b: bs });
+  };
+  var update = function (b) { paint(b); keepDraft(); };
+  var nextEmpty = function () { return ins.filter(function (x) { return x.value === ''; })[0]; };
+  /* 台の全ブースの変わった欄をまとめて端末に保存して送る。確認が要る数字があれば何も保存せず false */
+  var commit = function () {
+    var wait = booths.filter(needOk);
+    if (wait.length) {
+      wait.forEach(note); toast('前回より小さい数字があります。確認してください');
+      wait[0].querySelector('.bm').scrollIntoView({ block: 'center' });
+      return false;
+    }
+    var at = new Date().toISOString(), dev = devId();
+    var make = function (it, k, v) { return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: it.slot, pid: it.id, k: k, v: v, at: at, dev: dev }; };
+    var push = function (x) { Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x); };
+    booths.forEach(function (b) {
+      var it = itemOf(b), s = st(b), rs = rsDirty(b);
+      fldsOf(b).filter(changed).forEach(function (f) {
+        var x = make(it, f.getAttribute('data-k').split('|')[2], Number(valOf(f)));
+        if (s.keep) x.m = 'keep';
+        if (s.zero) x.z = 1;
+        push(x);
+      });
+      var o = D.last[m.no + '|' + it.slot + '|c'];
+      if (rs && o && o.d === t) push(make(it, 'rs', s.rs));
+      else {
+        /* 送信待ちのリセットは、直した累計より後に送る(サーバーは先に累計が要る) */
+        var w = Q.filter(function (y) { return y.d === t && y.no === m.no && y.slot === it.slot && y.k === 'rs'; });
+        if (w.length) Q = Q.filter(function (y) { return w.indexOf(y) < 0; }).concat(w);
+      }
+      B[it.slot] = {};
+    });
+    setDraft(m.no, null); saveQ(); sset('data', JSON.stringify(D)); send(); beep();
+    $('drmsg').innerHTML = ''; booths.forEach(function (b) { note(b); paint(b); });
+    return true;
+  };
+  var shut = function () {
     sh.remove(); sheetOpen = false; curSheet = null; lastAt = Date.now(); drawList(); main();
     var mv = $('vid'); if (mv && stream) { if (camAlive()) vplay(mv); else { stopCam(); startCam(); } }
   };
-  curSheet = { refresh: function () { [].forEach.call(sh.querySelectorAll('.it[data-slot]'), paint); } };
+  /* 「閉じる」= 保存して閉じる */
+  var close = function () {
+    if (dirty()) { if (!commit()) return; toast(m.no + ' を保存しました'); }
+    else setDraft(m.no, null);
+    shut();
+  };
+  /* 「閉じる」以外で抜けようとしたとき(外側を押す・戻る) */
+  var leave = function () {
+    if ($('lvb')) return;
+    if (!dirty()) return shut();
+    var dl = document.createElement('div'); dl.className = 'sheet'; dl.style.zIndex = 30;
+    dl.innerHTML = '<div class="bd"><h2>保存して閉じますか?</h2><div class="sub">保存していない数字があります。</div><div class="acts"><button type="button" class="btn" id="lvs">保存して閉じる</button></div>' +
+      '<div class="acts"><button type="button" class="btn sub" id="lvd" style="color:var(--er)">保存せず閉じる(入れた数字を消す)</button></div><div class="acts"><button type="button" class="btn sub" id="lvb">入力に戻る</button></div></div>';
+    document.body.appendChild(dl);
+    $('lvs').onclick = function () { dl.remove(); close(); };
+    $('lvd').onclick = function () { dl.remove(); setDraft(m.no, null); shut(); };
+    $('lvb').onclick = function () { dl.remove(); };
+    dl.onclick = function (e) { if (e.target === dl) dl.remove(); };
+  };
+  ins.forEach(function (inp, i) {
+    var f = inp.closest('.fld'), b = boothOf(f);
+    inp.oninput = function () {
+      /* 打ち直したら、そのブースの確認(OK・据え置き・リセットだった)はやり直し */
+      var s = st(b); if (s.zero) fldsOf(b).forEach(function (x) { x.setAttribute('data-base', x.getAttribute('data-base0')); });
+      delete s.ok; delete s.keep; delete s.zero;
+      fldsOf(b).forEach(chk); b.querySelector('.bm').innerHTML = ''; update(b);
+    };
+    inp.onchange = function () {
+      note(b); if (needOk(b) && m.lay) toast('ブース' + itemOf(b).slot + ': 前回より小さい数字です。下の確認を押してください');
+      /* ブースが初めて全部埋まったら次の空欄へ(ほかの欄を押して移ったときは動かさない) */
+      if (b._adv || needOk(b) || fldsOf(b).some(function (x) { return valOf(x) === ''; })) return;
+      b._adv = true;
+      setTimeout(function () {
+        var a = document.activeElement, nx = nextEmpty();
+        if (!nx) { $('imsg2') && ($('imsg2').textContent = '全部入りました。「保存して閉じる」を押してください'); return; }
+        if (!a || a.tagName !== 'INPUT') nx.focus();
+      }, 0);
+    };
+    inp.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var nx = ins[i + 1]; if (nx) nx.focus(); else inp.blur(); };
+  });
+  booths.forEach(function (b) {
+    var kp = b.querySelector('.kp');
+    if (kp) kp.onclick = function () {
+      var s = st(b); fldsOf(b).forEach(function (f) { f.setAttribute('data-base', f.getAttribute('data-base0')); f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
+      delete s.zero; s.ok = true; s.keep = true; b._adv = true; note(b); update(b);
+    };
+    b.querySelector('.bm').onclick = function (e) {
+      var s = st(b);
+      if (e.target.closest('.fc')) s.ok = true;
+      else if (e.target.closest('.fz')) { s.ok = true; s.zero = true; fldsOf(b).forEach(function (f) { f.setAttribute('data-base', '0'); chk(f); }); }
+      else return;
+      note(b); update(b);
+    };
+    /* 自販機のリセット/取り消し(保存は「閉じる」で累計と一緒に) */
+    b.querySelector('.rsw').onclick = function (e) {
+      var on = e.target.closest('.rsb') ? 1 : e.target.closest('.rsu') ? 0 : -1; if (on < 0) return;
+      if (on && !confirm('回収してカウンターが0に戻りましたか?\n今日の売上は今の差のまま残り、次の入力は前回0から数えます。')) return;
+      st(b).rs = on; update(b);
+    };
+  });
+  curSheet = { refresh: function () { booths.forEach(paint); }, leave: leave, dirty: dirty };
   $('icl').onclick = close;
-  sh.onclick = function (e) { if (e.target === sh) close(); var b = e.target.closest('[data-pl]'); if (b) planEdit(m, b.getAttribute('data-pl'), sh); };
+  sh.onclick = function (e) {
+    if (e.target === sh) leave();
+    var p = e.target.closest('[data-pl]'); if (!p) return;
+    /* 企画を変える前に、入れた数字を保存する(今の企画の締めに使う) */
+    if (dirty()) { if (!confirm('入れた数字を先に保存してから企画を変えます。よろしいですか?') || !commit()) return; }
+    planEdit(m, p.getAttribute('data-pl'), sh);
+  };
   /* 今入力しているブース(青い背景・「入力中」)と欄(青枠) */
   var selF = function (f) {
     sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); });
     sh.querySelectorAll('.it.act').forEach(function (x) { x.classList.remove('act'); });
-    if (!f) return;
     f.classList.add('sel'); boothOf(f).classList.add('act');
   };
   sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (!f) return; selF(f);
     /* 入っている欄は全部選んだ状態にする(打てばそのまま置き換わる。後ろに足して桁が増えるのを防ぐ) */
     var i = f.querySelector('.in'); if (e.target === i && i.value !== '') setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); });
   sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { selF(f); }); });
+  /* 下書きがあれば戻す */
+  var dr = getDraft(m.no);
+  if (dr) {
+    Object.keys(dr.b || {}).forEach(function (s) { if (B[s]) B[s] = dr.b[s]; });
+    booths.forEach(function (b) { if (st(b).zero) fldsOf(b).forEach(function (f) { f.setAttribute('data-base', '0'); }); });
+    ins.forEach(function (inp) { var k = inp.closest('.fld').getAttribute('data-k'); if (dr.v[k] !== undefined) inp.value = dr.v[k]; });
+  }
+  ins.forEach(function (inp) { chk(inp.closest('.fld')); });
+  booths.forEach(function (b) { paint(b); if (dr) note(b); });
+  if (dr && dirty()) {
+    $('drmsg').innerHTML = '<div class="warnbox">入力途中の数字を戻しました(まだ保存していません)<button type="button" class="sb" id="drx" style="margin-left:8px;color:var(--tx)">戻した数字を消す</button></div>';
+    $('drx').onclick = function () { setDraft(m.no, null); sh.remove(); curSheet = null; openM(m.no, true); };
+  } else if (dr) setDraft(m.no, null);
   var ne2 = nextEmpty(); if (ne2) setTimeout(function () { ne2.focus(); }, 250);
 }
+/* 端末の「戻る」: 入力中なら抜けずに確認する */
+window.addEventListener('popstate', function () {
+  if (!curSheet) return;
+  history.pushState({ ic: 1 }, '');
+  if ($('pcl')) return $('pcl').click();
+  curSheet.leave();
+});
+window.addEventListener('beforeunload', function (e) { if (curSheet && curSheet.dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- 企画の入れ替え(同じ筐体・同じカウンターのまま、中身の企画だけ変える) ---------- */
 /* 企画の入れ替え(店舗がその場で): 旧の企画を今日で締めて、同じブースに新しい企画を起こす。
@@ -687,7 +793,7 @@ function send() {
     /* 中身が変な行(done に無い)も、送り直しても通らないので外す。外したことは知らせる */
     var sent = {}, ng = part.filter(function (x) { return !ok[x.id]; }); part.forEach(function (x) { sent[x.id] = 1; });
     if (ng.length) toast('送れなかった数字が' + ng.length + '件あります(' + ng.map(function (x) { return x.no; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join('・') + ')。もう一度入れてください');
-    Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false; if (curSheet) curSheet.refresh();
+    Q = Q.filter(function (x) { return !sent[x.id]; }); saveQ(); busy = false; if (curSheet) curSheet.refresh(); else if (D && $('lst2')) drawList();
     if (Q.length) setTimeout(send, 300);
   }).catch(function (e) { busy = false; saveQ(); if (e.srv && /ログイン/.test(e.message)) { toast('ログインし直してください(送信待ちは残っています)'); sset('t', ''); sset('adm', ''); showLogin(e.message); } });
 }
