@@ -74,6 +74,16 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .chip small{font-weight:700;font-size:12px;margin-left:6px}
 .chips .raw{color:var(--mut);font-size:12px}
 .fld.sel .k{color:var(--acc)}.fld.sel .in{border-color:var(--acc);box-shadow:0 0 0 2px rgba(79,140,255,.35)}
+/* 入力シート: カメラ(数字読み取り)を上に固定して、ブースだけスクロール */
+.sheet .ocrw{position:sticky;top:-16px;z-index:3;background:#151b28;margin:-16px -16px 6px;padding:16px 16px 2px;box-shadow:0 6px 10px -6px rgba(0,0,0,.6)}
+.sheet .ocrw .ocr{margin:0 0 8px}
+.sheet .it{scroll-margin-top:var(--camh,0px);scroll-margin-bottom:12px}
+@media (max-height:500px){.ocr{height:96px}.chips{min-height:40px}.chip{padding:7px 12px;font-size:16px}}
+/* 今入力しているブース: 青い背景と「入力中」。読み取り候補の入れ先: 緑の枠 */
+.it.act{background:rgba(79,140,255,.10);box-shadow:inset 4px 0 0 var(--acc);border-radius:12px;margin-left:-8px;margin-right:-8px;padding:10px 8px 8px 14px}
+.it.act .h b::after{content:'入力中';margin-left:8px;font-size:11px;font-weight:800;color:#fff;background:var(--acc);padding:2px 7px;border-radius:999px;vertical-align:2px}
+.it.cand:not(.act){box-shadow:inset 4px 0 0 var(--ok);border-radius:12px;margin-left:-8px;margin-right:-8px;padding:10px 8px 8px 14px}
+.fld.cand .in{border-color:var(--ok)}.fld.cand .k{color:var(--ok)}
 .envbar{background:var(--wa);color:#111;text-align:center;font-size:12px;font-weight:800;padding:3px}
 /* iPad・横向き: 画面が広いときはカメラ(左)と台の一覧(右)を並べる。カメラは上に貼り付けて、一覧だけスクロール */
 @media (min-width:900px),(orientation:landscape) and (min-width:560px){
@@ -305,7 +315,7 @@ function stHtml(s, it) {
 function openM(no) {
   var m = D.machines.filter(function (x) { return x.no === no; })[0], t = today(), again = anyToday(m);
   var useOcr = !!(stream && ocrOn());
-  var h = (useOcr ? '<div class="ocr"><video id="ov" autoplay playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div>' : '') +
+  var h = (useOcr ? '<div class="ocrw"><div class="ocr"><video id="ov" autoplay playsinline muted></video><div class="ob"></div><div class="ot" id="ost">カウンターの数字を枠に入れてください</div></div><div class="chips" id="och"></div></div>' : '') +
     '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + md(t) + 'の入力・欄を離れるとブースごとに自動で保存' + (useOcr ? '・緑の数字を押すと入ります' : '') + '</div>' +
     (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
   m.items.forEach(function (it) {
@@ -356,7 +366,7 @@ function openM(no) {
     });
     msg.innerHTML = ''; b.classList.add('lock'); paint(b);
     saveQ(); sset('data', JSON.stringify(D)); send(); beep();
-    var nx = nextEmpty(); if (nx && !useOcr) nx.focus();
+    var nx = nextEmpty(); if (nx && !useOcr) nx.focus(); else selF(nx ? nx.closest('.fld') : null, 1);
     if (!nx && isDone(m)) $('imsg2').textContent = 'この台は全部入りました。「閉じる」で次の台へ';
   };
   sh.querySelector('.acts').insertAdjacentHTML('beforebegin', '<div id="imsg2" class="msg" style="color:var(--ok)"></div>');
@@ -399,16 +409,26 @@ function openM(no) {
   curSheet = { refresh: function () { [].forEach.call(sh.querySelectorAll('.it[data-slot]'), paint); } };
   $('icl').onclick = close;
   sh.onclick = function (e) { if (e.target === sh) close(); var b = e.target.closest('[data-pl]'); if (b) planEdit(m, b.getAttribute('data-pl'), sh); };
+  /* 今入力しているブース(青い背景・「入力中」)と欄(青枠)。数字の自動読み取りの入れ先もここ。
+   * go=1 のときは、そのブースが上に固定したカメラの下に見えるところまでスクロールする */
+  var selF = function (f, go) {
+    sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); });
+    sh.querySelectorAll('.it.act').forEach(function (x) { x.classList.remove('act'); });
+    if (!f) return;
+    f.classList.add('sel'); f.closest('.it').classList.add('act');
+    if (go) { var it2 = f.closest('.it'); setTimeout(function () { it2.scrollIntoView({ block: 'start' }); }, 60); }
+  };
+  sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f && !f.querySelector('.in').readOnly) selF(f); });
+  sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { if (!f.querySelector('.in').readOnly) selF(f); }); });
+  /* 固定したカメラの高さ分だけ、ブースを下にずらして見せる */
+  var ow = sh.querySelector('.ocrw'); if (ow) sh.querySelector('.bd').style.setProperty('--camh', (ow.offsetHeight + 8) + 'px');
   /* 数字の自動読み取り: 選んでいる欄(青枠)を中心に、前回の数字と合う読み取り結果を緑のボタンで出す */
   if (useOcr) {
-    var selF = function (f) { sh.querySelectorAll('.fld.sel').forEach(function (x) { x.classList.remove('sel'); }); if (f) f.classList.add('sel'); };
-    sh.addEventListener('focusin', function (e) { var f = e.target.closest && e.target.closest('.fld'); if (f && !f.querySelector('.in').readOnly) selF(f); });
-    sh.querySelectorAll('.fld').forEach(function (f) { f.addEventListener('click', function () { if (!f.querySelector('.in').readOnly) selF(f); }); });
     var ne = nextEmpty(); selF(ne ? ne.closest('.fld') : null);
     ocrStart(sh, function (f, v) {
       var inp = f.querySelector('.in'); inp.value = String(v); chk(f); beep();
       saveB(f.closest('.it'));
-      var nx = nextEmpty(); selF(nx ? nx.closest('.fld') : null);
+      var nx = nextEmpty(); selF(nx ? nx.closest('.fld') : null, 1);
     });
   } else { var ne2 = nextEmpty(); if (ne2) setTimeout(function () { ne2.focus(); }, 250); }
 }
@@ -536,7 +556,9 @@ function ocrStart(sh, put) {
     }).join('');
     if (html === last) return;
     last = html; ch.innerHTML = html;
-    ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; delete V[o.f.getAttribute('data-k')]; last = ''; ch.innerHTML = ''; put(o.f, o.n); }; });
+    sh.querySelectorAll('.fld.cand,.it.cand').forEach(function (x) { x.classList.remove('cand'); });
+    out.forEach(function (o) { o.f.classList.add('cand'); o.f.closest('.it').classList.add('cand'); });
+    ch.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { var o = out[+b.getAttribute('data-i')]; delete V[o.f.getAttribute('data-k')]; last = ''; ch.innerHTML = ''; sh.querySelectorAll('.fld.cand,.it.cand').forEach(function (x) { x.classList.remove('cand'); }); put(o.f, o.n); }; });
   }
 }
 
