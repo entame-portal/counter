@@ -125,7 +125,7 @@ function api(body) {
     .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('通信エラー(' + r.status + ')'); return r.json(); }, function (e) { clearTimeout(tm); throw new Error(e && e.name === 'AbortError' ? '通信が遅いため止めました' : '通信できませんでした'); })
     .then(function (j) { if (j && j.ok === false) { var e = new Error(j.error || j.msg || 'エラー'); e.srv = true; throw e; } return j; });
 }
-var KLAB = { c: 'カウンター', coin: 'コイン', prize: '景品' };
+var KLAB = { c: 'カウンター', coin: 'コイン', prize: '景品', amt: '売上金額(円)' };
 
 /* ---------- ログイン ---------- */
 function showLogin(msg) {
@@ -184,14 +184,17 @@ function rsHtml(m, it) {
   if (!o || o.d !== t) return '';
   return o.rs === t ? '<span class="bst ok">リセット済(次は前回0)</span><button type="button" class="lnk rsu">取り消す</button>' : '<button type="button" class="sb rsb">リセット(回収した)</button>';
 }
-function keysOf(m) { var ks = []; m.items.forEach(function (it) { it.ks.forEach(function (k) { ks.push(m.no + '|' + it.slot + '|' + k); }); }); return ks; }
-function isDone(m) { var t = today(); return keysOf(m).every(function (k) { return D.last[k] && D.last[k].d === t; }); }
-function anyToday(m) { var t = today(); return keysOf(m).some(function (k) { return D.last[k] && D.last[k].d === t; }); }
+/* カウンターなし(その日の売上を直接入れる)は任意: 済/未・未の件数・警告には数えない */
+function opt(it) { return it.kind === 'カウンターなし'; }
+function req(m) { return m.items.some(function (it) { return !opt(it); }); }
+function keysOf(m, all) { var ks = []; m.items.forEach(function (it) { if (all || !opt(it)) it.ks.forEach(function (k) { ks.push(m.no + '|' + it.slot + '|' + k); }); }); return ks; }
+function isDone(m) { var t = today(), ks = keysOf(m); return ks.length > 0 && ks.every(function (k) { return D.last[k] && D.last[k].d === t; }); }
+function anyToday(m) { var t = today(); return keysOf(m, true).some(function (k) { return D.last[k] && D.last[k].d === t; }); }
 
 /* ---------- メイン(カメラ+一覧) ---------- */
 function main() {
   $('mnu').classList.remove('hide');
-  var ms = D.machines, done = ms.filter(isDone);
+  var ms = D.machines.filter(req), done = ms.filter(isDone);
   $('tst').innerHTML = esc(D.store) + '店・' + md(today()) + ' <span class="pill ' + (done.length === ms.length && ms.length ? 'ok' : '') + '">済 ' + done.length + '/' + ms.length + '台</span>';
   if (!$('cam')) {
     $('app').innerHTML = '<div id="cam" class="cam"><div class="camoff" id="camoff"><div>カメラを使って筐体のQRを読みます</div><button class="btn" style="width:auto;padding:12px 22px" type="button" onclick="startCam()">カメラを起動</button></div><video id="vid" class="hide" playsinline muted></video><div class="frame hide" id="frm"></div><div class="st" id="cst"></div></div>' +
@@ -206,7 +209,8 @@ var FY = sget('fy') === '1', FD = sget('fd');
 function deptsOf() { var o = {}; D.machines.forEach(function (m) { m.items.forEach(function (i) { if (i.dept) o[i.dept] = 1; }); }); return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'ja'); }); }
 function itsOf(m) { return FD ? m.items.filter(function (i) { return i.dept === FD; }) : m.items; }
 function stOf(m) {
-  var t = today(), ks = []; itsOf(m).forEach(function (it) { ks = ks.concat(itKeys(m, it)); });
+  var t = today(), ks = [], ko = []; itsOf(m).forEach(function (it) { if (opt(it)) ko = ko.concat(itKeys(m, it)); else ks = ks.concat(itKeys(m, it)); });
+  if (!ks.length) return ko.some(function (k) { return D.last[k] && D.last[k].d === t; }) ? 'optd' : 'opt';
   var n = ks.filter(function (k) { return D.last[k] && D.last[k].d === t; }).length;
   if (!n) return 'yet';
   if (n < ks.length) return 'part';
@@ -214,11 +218,11 @@ function stOf(m) {
 }
 function drawList() {
   var ds = deptsOf(); if (FD && ds.indexOf(FD) < 0) { FD = ''; sset('fd', ''); }
-  var vis = D.machines.filter(function (m) { return itsOf(m).length; }), yetN = vis.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
+  var vis = D.machines.filter(function (m) { return itsOf(m).length; }), visR = vis.filter(function (m) { return !/^opt/.test(stOf(m)); }), yetN = visR.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
   var list = FY ? vis.filter(function (m) { var s = stOf(m); return s === 'yet' || s === 'part'; }) : vis;
-  var BAD = { yet: '<span class="ms yet">未</span>', part: '<span class="ms part">一部</span>', done: '<span class="ms ok">✓ 済</span>', keep: '<span class="ms ok">✓ 据え置き</span>' };
+  var BAD = { yet: '<span class="ms yet">未</span>', part: '<span class="ms part">一部</span>', done: '<span class="ms ok">✓ 済</span>', keep: '<span class="ms ok">✓ 据え置き</span>', opt: '<span class="ms">任意</span>', optd: '<span class="ms ok">✓ 入力済</span>' };
   var row = function (m) { var s = stOf(m); return '<button type="button" class="mi ' + s + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.place) + (m.place ? '｜' : '') + esc(itsOf(m).map(function (i) { return i.name; }).join('・')) + '</small></span>' + BAD[s] + '</button>'; };
-  var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + vis.length + '台</span></div>';
+  var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + visR.length + '台</span></div>';
   if (!D.machines.length) h += '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>';
   else if (!list.length) h += '<div class="card">' + (FY ? 'まだの台はありません' : 'この部門の台はありません') + '</div>';
   var fl = null;
@@ -280,8 +284,8 @@ function itState(m, it) {
   var keep = done && ks.every(function (k) { return D.last[k].m === 'keep'; });
   return { done: done, pend: pend, keep: keep };
 }
-function stHtml(s) {
-  if (!s.done) return '<span class="bst">未入力</span>';
+function stHtml(s, it) {
+  if (!s.done) return '<span class="bst">' + (it && opt(it) ? '任意' : '未入力') + '</span>';
   return '<span class="bst ' + (s.pend ? 'wa' : 'ok') + '">' + (s.keep ? '据え置き・' : '') + (s.pend ? '送信待ち' : '保存済') + '</span>';
 }
 function openM(no) {
@@ -292,13 +296,13 @@ function openM(no) {
     (again ? '<div class="warnbox">この台は今日もう入力しています。入れた数字を直すときは、そのブースの「上書きする」を押してください。</div>' : '');
   m.items.forEach(function (it) {
     var s = itState(m, it), canKeep = true;
-    h += '<div class="it' + (s.done ? ' lock' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + esc(it.name) + '</b><span class="hs">' + stHtml(s) + '</span></div>' +
+    h += '<div class="it' + (s.done ? ' lock' : '') + '" data-slot="' + it.slot + '"><div class="h"><b>' + esc(it.name) + '</b><span class="hs">' + stHtml(s, it) + '</span></div>' +
       '<small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.kind === 'ラクチャレ' && it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : ''].filter(String).join('・')) + '</small>';
     it.ks.forEach(function (k) {
       var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
       if (base === '' || base == null) canKeep = false;
       h += '<div class="fld" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' + (it.kind === '自販機' ? '累計金額(円)' : KLAB[k]) + '</span><input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '"' + (s.done ? ' readonly' : '') + '>' +
-        '<div class="pv"><span class="pl">' + baseLab(o, t) + '</span><span class="df"></span></div></div>';
+        '<div class="pv"><span class="pl">' + (opt(it) ? 'その日の売上をそのまま入れます(任意)' : baseLab(o, t)) + '</span><span class="df"></span></div></div>';
     });
     h += '<div class="bm"></div><div class="ba"><button type="button" class="sb ow">上書きする</button>' +
       (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
@@ -316,7 +320,7 @@ function openM(no) {
     var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
     if (d < 0) f.classList.add('bad');
   };
-  var paint = function (b) { var it = itemOf(b); b.querySelector('.hs').innerHTML = stHtml(itState(m, it)); b.querySelector('.rsw').innerHTML = rsHtml(m, it); };
+  var paint = function (b) { var it = itemOf(b); b.querySelector('.hs').innerHTML = stHtml(itState(m, it), it); b.querySelector('.rsw').innerHTML = rsHtml(m, it); };
   var nextEmpty = function () { return ins.filter(function (x) { return !x.readOnly && x.value === ''; })[0]; };
   /* そのブースを保存。force=確認済み(警告を越えて保存)、keep=据え置き、zero=リセットだった(自販機: 前回を0にして計算) */
   var saveB = function (b, force, keep, zero) {
@@ -334,7 +338,7 @@ function openM(no) {
       if (zero) { x.z = 1; f.setAttribute('data-base', '0'); }
       Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x);
       f.querySelector('.in').readOnly = true;
-      chk(f); f.querySelector('.pl').innerHTML = baseLab(D.last[f.getAttribute('data-k')], t);
+      chk(f); if (!opt(it)) f.querySelector('.pl').innerHTML = baseLab(D.last[f.getAttribute('data-k')], t);
     });
     msg.innerHTML = ''; b.classList.add('lock'); paint(b);
     saveQ(); sset('data', JSON.stringify(D)); send(); beep();
@@ -570,14 +574,14 @@ function adminMode() {
   var draw = function () {
     var ms = AM.machines, on = ms.filter(function (m) { return m.st !== '撤去'; });
     var row = function (m) {
-      var pill = m.st === '撤去' ? '<span class="ms yet">撤去</span>' : m.st === '休止' ? '<span class="ms part">休止</span>' : m.type === 'カウンターなし' ? '<span class="ms yet">入力なし</span>' : '';
+      var pill = m.st === '撤去' ? '<span class="ms yet">撤去</span>' : m.st === '休止' ? '<span class="ms part">休止</span>' : m.type === 'カウンターなし' ? '<span class="ms">任意入力</span>' : '';
       return '<button type="button" class="mi" data-no="' + esc(m.no) + '"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place, m.type].filter(Boolean).join(' ')) + '｜' + esc(m.items.map(function (i) { return i.name; }).join('・') || 'ブースなし') + '</small></span>' + pill + '</button>';
     };
     $('aml').innerHTML = '<div class="acts" style="margin-top:4px"><button type="button" class="btn" id="amadd">台を追加</button><button type="button" class="btn sub" id="amqr">QRを印刷(' + on.length + '台)</button></div>' +
       '<h3><span>台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')</span><span>押すと直せます</span></h3>' + ms.map(row).join('') +
       '<div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div>';
     $('amadd').onclick = function () { amAdd(null, draw); };
-    $('amqr').onclick = function () { printLabels(on.filter(function (m) { return m.type !== 'カウンターなし'; })); };
+    $('amqr').onclick = function () { printLabels(on); };
     $('amx').onclick = function () { sh.remove(); main(); };
     [].forEach.call($('aml').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
   };
@@ -656,14 +660,13 @@ function amAdd(old, draw) {
     var k = type === '累計カウンター' ? 'カウンター' : type, f = function (c, lab, num, list) { return '<label>' + lab + '</label><input class="in" data-f="' + c + '"' + (num ? ' inputmode="numeric"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + '>'; };
     return '<div class="it ab" data-i="' + i + '"><div class="h"><b>ブース' + i + '</b><button type="button" class="sb" data-rm="1">消す</button></div>' + f('name', '企画名') + f('dept', '部門', 0, 'amdl2') +
       (k === 'カウンター' ? f('unit', '金種', 1) : '') + f('price', k === 'ラクチャレ' ? '単価(1プレイ)' : '単価', 1) + (k === 'ラクチャレ' ? f('pprice', '景品単価', 1) + f('set', '設定回数', 1) : '') +
-      f('v1', k === 'ラクチャレ' ? '今のコインの数字(空なら最初の入力から)' : k === '自販機' ? '今の累計金額(円。空なら最初の入力から)' : '今のカウンターの数字(空なら最初の入力から)', 1) + (k === 'ラクチャレ' ? f('v2', '今の景品の数字', 1) : '') + '</div>';
+      (k === 'カウンターなし' ? '' : f('v1', k === 'ラクチャレ' ? '今のコインの数字(空なら最初の入力から)' : k === '自販機' ? '今の累計金額(円。空なら最初の入力から)' : '今のカウンターの数字(空なら最初の入力から)', 1)) + (k === 'ラクチャレ' ? f('v2', '今の景品の数字', 1) : '') + '</div>';
   };
-  var addB = function () { var t = amV(sh, 'aatype'); if (t === 'カウンターなし') return; n++; $('aabs').insertAdjacentHTML('beforeend', bHtml(n, t)); };
+  var addB = function () { var t = amV(sh, 'aatype'); n++; $('aabs').insertAdjacentHTML('beforeend', bHtml(n, t)); };
   var redraw = function () {
-    var t = amV(sh, 'aatype'); $('aab').classList.toggle('hide', t === 'カウンターなし');
+    var t = amV(sh, 'aatype');
     var keep = [].map.call(sh.querySelectorAll('.ab'), function (b) { var o = {}; [].forEach.call(b.querySelectorAll('[data-f]'), function (x) { o[x.getAttribute('data-f')] = x.value; }); return o; });
-    $('aabs').innerHTML = t === 'カウンターなし' ? '<div class="sub">カウンターなしの台は台帳に載せるだけで、入力には出ません</div>' : ''; n = 0;
-    if (t === 'カウンターなし') return;
+    $('aabs').innerHTML = t === 'カウンターなし' ? '<div class="sub">カウンターなしは、その日の売上(円)をそのまま入れる任意の入力です。入れたい企画をブースにしてください(ブースを全部消すと台帳に載せるだけ)</div>' : ''; n = 0;
     (keep.length ? keep : [{}]).forEach(function (o) { addB(); var b = sh.querySelector('.ab[data-i="' + n + '"]'); Object.keys(o).forEach(function (c) { var x = b.querySelector('[data-f="' + c + '"]'); if (x) x.value = o[c]; }); });
   };
   sh.querySelector('#aatype').onchange = redraw; redraw();
@@ -679,7 +682,7 @@ function amAdd(old, draw) {
         sh.remove();
         return amDone(r.no + ' を' + (old ? '起こしました(' + old.no + ' は撤去)' : '追加しました'), draw).then(function () {
           var nm = AM.machines.filter(function (x) { return x.no === r.no; })[0];
-          if (nm && nm.type !== 'カウンターなし' && confirm(r.no + ' のQRを今印刷しますか?')) printLabels([nm]);
+          if (nm && confirm(r.no + ' のQRを今印刷しますか?')) printLabels([nm]);
         });
       })
       .catch(function (e) { btn.disabled = false; $('aamsg').textContent = e.message; });
