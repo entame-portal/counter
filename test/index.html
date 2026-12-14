@@ -72,10 +72,18 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .it.act{background:rgba(79,140,255,.10);box-shadow:inset 4px 0 0 var(--acc);border-radius:12px;margin-left:-8px;margin-right:-8px;padding:10px 8px 8px 14px}
 /* 機種ごとのカウンター配置(管理モードで決める): 欄を物理のカウンターの並びどおりにマスに置く。ブースの操作(据え置き・上書きなど)はその下 */
 .grd{display:grid;gap:8px;margin-top:12px}
-.grd .fld{margin-top:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:#121826;min-width:0}
+.grd .fld{align-content:start;margin-top:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:#121826;min-width:0}
 .grd .fld .k{display:flex;align-items:center;gap:5px;font-size:12px;min-width:0}.grd .fld .k .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-weight:600}
 .grd .fld .k b{flex:0 0 auto;font-size:13px;padding:1px 7px;border-radius:6px;background:#2a3245;color:var(--tx)}.grd .fld[data-kind=coin] .k b{background:rgba(79,140,255,.25)}.grd .fld[data-kind=prize] .k b{background:rgba(236,72,153,.25)}
-.grd .fld .in{font-size:24px;padding:10px;min-height:52px;width:100%}.grd.c3 .fld .in,.grd.c4 .fld .in{font-size:18px;padding:8px 6px;min-height:46px}
+.grd .fld .in{font-size:24px;padding:10px;min-height:52px;width:100%}
+/* 3〜4列(4ブースの台など): 画面の端まで使い、ラベルは「番号+コイン/景品」と企画名の2段にする */
+.grd.c3,.grd.c4{gap:4px;margin-left:-8px;margin-right:-8px}
+.grd.c3 .fld,.grd.c4 .fld{padding:6px 3px;border-radius:10px}
+.grd.c3 .fld .k,.grd.c4 .fld .k{flex-wrap:wrap;justify-content:center;gap:2px 3px}
+.grd.c3 .fld .k .gn,.grd.c4 .fld .k .gn{order:3;flex:0 0 100%;font-size:11px;text-align:center}
+.grd.c3 .fld .k b,.grd.c4 .fld .k b{font-size:12px;padding:1px 4px}
+.grd.c3 .fld .in,.grd.c4 .fld .in{font-size:19px;padding:8px 1px;min-height:48px;min-width:0;text-align:center;letter-spacing:0}
+.grd.c3 .fld .pv,.grd.c4 .fld .pv{font-size:10px;justify-content:center;text-align:center}
 .grd .fld .pv{flex-wrap:wrap;font-size:11px;gap:0 6px}.grd .fld .pv .df{font-size:15px}
 .grd .gx{border:1px dashed var(--line);border-radius:12px;min-height:60px}
 .grd .fld.sel{border-color:var(--acc);background:rgba(79,140,255,.10)}
@@ -367,6 +375,7 @@ function openM(no) {
     if (fs.some(function (f) { return f.querySelector('.in').value === ''; })) return;
     /* 前回以上(差0を含む)はそのまま保存。前回より小さいときだけ止める(打ち間違い・カウンターのリセット) */
     var bad = fs.some(function (f) { return f.classList.contains('bad'); });
+    if (bad && !force && m.lay) toast('ブース' + it.slot + ': 前回より小さい数字です。下の確認を押してください');
     if (bad && !force) { msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください<button type="button" class="sb fc">この数字で保存</button>' + (it.kind === '自販機' ? '<button type="button" class="sb fz">リセットだった(前回0で計算)</button>' : '') + '</div>'; return; }
     var at = new Date().toISOString(), dev = devId();
     fs.forEach(function (f) {
@@ -556,8 +565,8 @@ function amLay(m, closeParent, draw) {
     /* 行・列を変えても、選んだ欄は順番のまま残す(マスが減って消えた分も、また増やせば戻る) */
     if (sh.querySelector('#lyg select')) { var now = cur(); mem = now.concat(mem.slice(now.length)); }
     var old = mem;
-    g.style.gridTemplateColumns = 'repeat(' + c + ',minmax(0,1fr))';
-    var hh = ''; for (var i = 0; i < r * c; i++) { var v = old[i] || ''; hh += '<select class="in" style="font-size:16px;padding:8px 4px;min-width:0" aria-label="' + (Math.floor(i / c) + 1) + '行' + (i % c + 1) + '列">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    g.style.gridTemplateColumns = 'repeat(' + c + ',minmax(0,1fr))'; g.style.gap = c > 2 ? '4px' : '';
+    var hh = ''; for (var i = 0; i < r * c; i++) { var v = old[i] || ''; hh += '<select class="in" style="font-size:16px;padding:8px 2px;min-width:0" aria-label="' + (Math.floor(i / c) + 1) + '行' + (i % c + 1) + '列">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
     g.innerHTML = hh;
   };
   grid();
