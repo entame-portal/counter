@@ -717,10 +717,19 @@ function amNextNo() {
   var p = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
   return p ? p + (mx[p] + 1) : '';
 }
+/* 機種名の照合(サーバーの icMk_ と同じ): 全角半角・ひらがなカタカナ・空白・大文字小文字の違いは同じ機種 */
+function amMk(v) { return String(v == null ? '' : v).normalize('NFKC').replace(/[ぁ-ゖ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); }).replace(/\s+/g, '').toLowerCase(); }
+/* 機種名: 選択肢(機種マスタ)+「新規追加」で手入力。選んだ名前は隠しの入力欄 aamach に入れて、保存はそこから読む */
+function amModelSel() {
+  var ms = AM.models || [];
+  return '<label for="aamsel">機種名</label><select id="aamsel" class="in"><option value="">' + (ms.length ? '(選んでください)' : '(候補なし。新規追加で入れてください)') + '</option>' +
+    ms.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') + '<option value="__new">＋ 新規追加(手入力)</option></select>' +
+    '<input id="aamach" class="in" placeholder="新しい機種名を入力" style="display:none;margin-top:8px"><div id="aamnote" class="sub"></div>';
+}
 /* 台の追加。old があれば機種入れ替え(旧を撤去して新しい番号で起こす。フロア・設置場所・並びは空なら旧から) */
 function amAdd(old, draw) {
   var h = '<h2>' + (old ? '機種入れ替え' : '台を追加') + '</h2><div class="sub">' + (old ? esc(old.no) + ' ' + esc(old.mach) + ' を撤去して、新しい筐体番号の台を起こします。新しいQRを貼ってください。カウンターは新しい台の今の数字から数え直します' : '新しい筐体番号の台を足します。保存したあとQRを印刷できます') + '</div>' +
-    amIn('aano', '筐体番号(新しい番号)', amNextNo()) + amIn('aamach', '機種名', '') + amSel('aatype', 'カウンター型', AM.types, old ? old.type : '累計カウンター') +
+    amIn('aano', '筐体番号(新しい番号)', amNextNo()) + amModelSel() + amSel('aatype', 'カウンター型', AM.types, old ? old.type : '累計カウンター') +
     amIn('aafl', 'フロア', old ? old.floor : '') + amIn('aapl', '設置場所', old ? old.place : '') + amIn('aaord', '並び', old ? old.ord : '', 1) + amIn('aanote', '備考', '') +
     '<datalist id="amdl2">' + AM.depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
     '<h3 style="margin-top:18px">ブース(企画)</h3><div id="aabs"></div><button type="button" class="btn sub" id="aab">ブースを足す</button>' +
@@ -740,11 +749,31 @@ function amAdd(old, draw) {
     (keep.length ? keep : [{}]).forEach(function (o) { addB(); var b = sh.querySelector('.ab[data-i="' + n + '"]'); Object.keys(o).forEach(function (c) { var x = b.querySelector('[data-f="' + c + '"]'); if (x) x.value = o[c]; }); });
   };
   sh.querySelector('#aatype').onchange = redraw; redraw();
+  /* 機種を選んだら、同じ機種の既存の台(稼働中を先に)からカウンター型とブース数を入れる。1台目の新機種は手入力のまま */
+  var fill = function (name) {
+    var k = amMk(name), hits = AM.machines.filter(function (m) { return amMk(m.mach) === k; }), m = hits.filter(function (x) { return x.st !== '撤去'; })[0] || hits[0], note = $('aamnote');
+    if (!m) { note.textContent = '新しい機種の1台目です。カウンター型とブースは手で入れてください'; return; }
+    if (AM.types.indexOf(m.type) >= 0) { sh.querySelector('#aatype').value = m.type; redraw(); }
+    var cnt = m.items.length, blank = function (b) { return [].every.call(b.querySelectorAll('[data-f]'), function (x) { return !x.value.trim(); }); }, l;
+    if (cnt && m.type !== 'カウンターなし') {
+      while (sh.querySelectorAll('.ab').length < cnt) addB();
+      while ((l = sh.querySelectorAll('.ab')).length > cnt && blank(l[l.length - 1])) l[l.length - 1].remove();
+    }
+    note.textContent = '同じ機種の ' + m.no + ' から、カウンター型「' + m.type + '」' + (cnt ? 'とブース数 ' + cnt + ' を入れました(直せます)' : 'を入れました');
+  };
+  sh.querySelector('#aamsel').onchange = function () {
+    var v = this.value, mi = sh.querySelector('#aamach'); $('aamnote').textContent = '';
+    if (v === '__new') { mi.style.display = ''; mi.value = ''; mi.focus(); return; }
+    mi.style.display = 'none'; mi.value = v;
+    if (v) fill(v);
+  };
+  if (!(AM.models || []).length) { sh.querySelector('#aamsel').value = '__new'; sh.querySelector('#aamsel').onchange(); }
   $('aab').onclick = addB;
   $('aabs').onclick = function (e) { var b = e.target.closest('[data-rm]'); if (b) b.closest('.ab').remove(); };
   $('aacl').onclick = function () { sh.remove(); };
   $('aasv').onclick = function () {
     var booths = [].map.call(sh.querySelectorAll('.ab'), function (b) { var o = {}; [].forEach.call(b.querySelectorAll('[data-f]'), function (x) { o[x.getAttribute('data-f')] = x.value.trim(); }); return o; });
+    if (!amV(sh, 'aamach')) { $('aamsg').textContent = '機種名を選ぶか、「新規追加」で入れてください'; return; }
     if (old && !confirm(old.no + ' を撤去して ' + amV(sh, 'aano') + ' を起こします。よいですか?')) return;
     var btn = this; btn.disabled = true;
     api({ a: old ? 'mswap' : 'madd', t: sget('t'), old: old ? old.no : '', no: amV(sh, 'aano'), mach: amV(sh, 'aamach'), type: amV(sh, 'aatype'), floor: amV(sh, 'aafl'), place: amV(sh, 'aapl'), ord: amV(sh, 'aaord'), note: amV(sh, 'aanote'), booths: booths })
