@@ -192,7 +192,7 @@ function load() {
 }
 /* 送信待ちの分も「最新」に反映(画面の済み・前回の数字が合うように) */
 function mergeQ() { Q.forEach(function (x) { setLast(x); }); }
-/* 自販機のリセット(k='rs'): その日の累計の「リセット日」を付け外しする。リセットした日の次の入力は前回0から(サーバーと同じ決め方) */
+/* k='rs' は前の版の手動リセット(送信待ちが端末に残っていた分だけ)。「リセット日」の次の入力は前回0から(サーバーと同じ決め方) */
 function setLast(x) {
   if (x.k === 'rs') { var r = D.last[x.no + '|' + x.slot + '|c']; if (r && r.d === x.d) r.rs = x.v ? x.d : ''; return; }
   var k = x.no + '|' + x.slot + '|' + x.k, o = D.last[k];
@@ -205,7 +205,7 @@ function setLast(x) {
 function baseOf(o, t) { return !o ? '' : o.d === t ? o.pv : o.rs && o.rs === o.d ? 0 : o.v; }
 function baseLab(o, t) {
   if (!o) return '前回なし';
-  if (o.d === t) return o.pv === '' || o.pv == null ? '前回なし' : '前回 ' + fmt(o.pv) + (o.z ? '(リセットだった)' : o.pd ? '(' + md(o.pd) + ')' : '');
+  if (o.d === t) return o.pv === '' || o.pv == null ? '前回なし' : '前回 ' + fmt(o.pv) + (o.z ? '(回収あり)' : o.pd ? '(' + md(o.pd) + ')' : '');
   return '前回 ' + fmt(baseOf(o, t)) + '(' + md(o.d) + (o.rs && o.rs === o.d ? 'リセット' : '') + ')';
 }
 /* カウンターなし(その日の売上を直接入れる)は任意: 済/未・未の件数・警告には数えない */
@@ -308,7 +308,7 @@ function onCode(code) {
  * 入力途中の数字は端末に下書きとして残し(送らない)、閉じずに抜けても同じ日に開き直すと戻る。閉じる以外で抜けるときは確認する */
 var curSheet = null;
 function itKeys(m, it) { return it.ks.map(function (k) { return m.no + '|' + it.slot + '|' + k; }); }
-/* 下書き: {店:筐体番号 → {d:日付, v:{キー:打った数字}, b:{枠:{ok,keep,zero,rs}}}}。日付が変わったら捨てる */
+/* 下書き: {店:筐体番号 → {d:日付, v:{キー:打った数字}, b:{枠:{ok,keep}}}}。日付が変わったら捨てる */
 function drafts() { var o; try { o = JSON.parse(sget('draft') || '{}'); } catch (e) { o = {}; } var t = today(); Object.keys(o).forEach(function (k) { if (o[k].d !== t) delete o[k]; }); return o; }
 function setDraft(no, dr) { var o = drafts(), k = D.store + ':' + no; if (dr) o[k] = dr; else delete o[k]; sset('draft', Object.keys(o).length ? JSON.stringify(o) : ''); }
 function getDraft(no) { return drafts()[D.store + ':' + no] || null; }
@@ -353,7 +353,7 @@ function openM(no, ok) {
   var fldH = function (it, k, grid) {
     var key = m.no + '|' + it.slot + '|' + k, o = D.last[key] || null, base = baseOf(o, t), cur = o && o.d === t ? o.v : '';
     var lab = it.kind === '自販機' ? '累計金額(円)' : KLAB[k];
-    return '<div class="fld" data-slot="' + it.slot + '" data-k="' + key + '" data-base="' + esc(base) + '" data-base0="' + esc(base) + '" data-kind="' + k + '"><span class="k">' +
+    return '<div class="fld" data-slot="' + it.slot + '" data-k="' + key + '" data-base="' + esc(base) + '" data-kind="' + k + '"><span class="k">' +
       (grid ? '<span class="bn">' + it.slot + '</span><span class="gn">' + esc(it.name) + '</span><b>' + (it.kind === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '</b>' : lab) + '</span>' +
       '<input class="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(cur) + '">' +
       '<div class="pv"><span class="pl">' + (opt(it) ? (grid ? '任意' : 'その日の売上をそのまま入れます(任意)') : baseLab(o, t)) + '</span><span class="df"></span></div></div>';
@@ -374,7 +374,7 @@ function openM(no, ok) {
     if (!lay) h += '<div class="flds">' + it.ks.map(function (k) { return fldH(it, k); }).join('') + '</div>';
     h += '<div class="bm"></div><div class="ba">' +
       (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
-      '<span class="rsw"></span><span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
+      '<span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
   });
   h += '<div id="imsg2" class="msg" style="color:var(--ok)"></div><div class="acts stick"><button type="button" class="btn" id="icl">閉じる</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
@@ -385,16 +385,13 @@ function openM(no, ok) {
   /* ブース(.it)とその欄(.fld)は data-slot でつなぐ(配置のときは欄がブースの外のマスにあるため) */
   var fldsOf = function (b) { return [].slice.call(sh.querySelectorAll('.fld[data-slot="' + b.getAttribute('data-slot') + '"]')); };
   var boothOf = function (f) { return sh.querySelector('.it[data-slot="' + f.getAttribute('data-slot') + '"]'); };
-  /* ブースごとの確認の状態: ok=小さい数字でよい、keep=据え置き、zero=リセットだった(前回0で計算)、rs=リセットの押し下げ(1/0。未指定は保存済みのまま) */
+  /* ブースごとの確認の状態: ok=小さい数字でよい、keep=据え置き */
   var B = {}; m.items.forEach(function (it) { B[it.slot] = {}; });
   var st = function (b) { return B[b.getAttribute('data-slot')]; };
   var valOf = function (f) { return f.querySelector('.in').value; };
   var savedV = function (f) { var o = D.last[f.getAttribute('data-k')]; return o && o.d === t ? String(o.v) : ''; };
   var changed = function (f) { var v = valOf(f), sv = savedV(f); return v !== '' && (sv === '' || +v !== +sv); };
-  var savedRs = function (b) { var o = D.last[m.no + '|' + b.getAttribute('data-slot') + '|c']; return o && o.d === t && o.rs === t ? 1 : 0; };
-  var hasC = function (b) { var f = fldsOf(b)[0]; return valOf(f) !== '' || savedV(f) !== ''; };
-  var rsDirty = function (b) { var p = st(b).rs; return p !== undefined && p !== savedRs(b) && hasC(b); };
-  var boothDirty = function (b) { return fldsOf(b).some(changed) || rsDirty(b); };
+  var boothDirty = function (b) { return fldsOf(b).some(changed); };
   var dirty = function () { return booths.some(boothDirty); };
   var needOk = function (b) { return !st(b).ok && fldsOf(b).some(function (f) { return f.classList.contains('bad') && changed(f); }); };
   var chk = function (f) {
@@ -402,27 +399,23 @@ function openM(no, ok) {
     if (inp.value !== v) inp.value = v;
     f.classList.remove('bad'); df.textContent = '';
     if (v === '' || b === '') return;
-    var d = Number(v) - Number(b); df.textContent = (d >= 0 ? '+' : '') + fmt(d);
+    var d = Number(v) - Number(b);
+    /* 自販機の累計が減った=回収してリセットした。確認せず前回0として数える(打ち間違いも同じ扱い) */
+    if (d < 0 && itemOf(boothOf(f)).kind === '自販機') { df.textContent = '回収あり: 売上 +' + fmt(Number(v)); return; }
+    df.textContent = (d >= 0 ? '+' : '') + fmt(d);
     if (d < 0) f.classList.add('bad');
-  };
-  var rsBtn = function (b) {
-    if (itemOf(b).kind !== '自販機' || !hasC(b)) return '';
-    var p = st(b).rs, cur = p !== undefined ? p : savedRs(b);
-    if (cur) return '<span class="bst ' + (rsDirty(b) ? 'wa">リセット予定(閉じると保存)' : 'ok">リセット済(次は前回0)') + '</span><button type="button" class="lnk rsu">取り消す</button>';
-    return '<button type="button" class="sb rsb">リセット(回収した)</button>';
   };
   var paint = function (b) {
     var it = itemOf(b), s = itState(m, it); s.dirty = boothDirty(b); s.keepNew = st(b).keep;
     b.classList.toggle('done', s.done || s.part); /* 保存した数字があるブースには据え置きを出さない */
     fldsOf(b).forEach(function (f) { f.classList.toggle('dr', changed(f)); f.classList.toggle('sv', !changed(f) && savedV(f) !== '' && valOf(f) !== ''); });
-    b.querySelector('.hs').innerHTML = stHtml(s, it); b.querySelector('.rsw').innerHTML = rsBtn(b);
+    b.querySelector('.hs').innerHTML = stHtml(s, it);
     $('icl').textContent = dirty() ? '保存して閉じる' : '閉じる';
   };
   /* ブースの下の案内: 小さい数字の確認、空欄の説明 */
   var note = function (b) {
-    var s = st(b), msg = b.querySelector('.bm'), it = itemOf(b);
-    if (needOk(b)) msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください(違うときは直すか、欄を空にしてください)<button type="button" class="sb fc">この数字でOK</button>' + (it.kind === '自販機' ? '<button type="button" class="sb fz">リセットだった(前回0で計算)</button>' : '') + '</div>';
-    else if (s.zero) msg.innerHTML = '<div class="sub">リセットだった(前回0)として保存します</div>';
+    var s = st(b), msg = b.querySelector('.bm');
+    if (needOk(b)) msg.innerHTML = '<div class="bw">前回より小さい数字です。打ち間違いかカウンターのリセットです。合っていれば押してください(違うときは直すか、欄を空にしてください)<button type="button" class="sb fc">この数字でOK</button></div>';
     else if (s.ok && !s.keep) msg.innerHTML = '<div class="sub">確認済み。この数字で保存します</div>';
     else if (fldsOf(b).some(function (f) { return valOf(f) === '' && savedV(f) !== ''; })) msg.innerHTML = '<div class="bw">空欄は保存しません(前に保存した数字のままです)</div>';
     else msg.innerHTML = '';
@@ -447,20 +440,16 @@ function openM(no, ok) {
     var make = function (it, k, v) { return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: t, no: m.no, slot: it.slot, pid: it.id, k: k, v: v, at: at, dev: dev }; };
     var push = function (x) { Q = Q.filter(function (y) { return !(y.d === x.d && y.no === x.no && y.slot === x.slot && y.k === x.k); }); Q.push(x); setLast(x); };
     booths.forEach(function (b) {
-      var it = itemOf(b), s = st(b), rs = rsDirty(b);
+      var it = itemOf(b), s = st(b);
       fldsOf(b).filter(changed).forEach(function (f) {
         var x = make(it, f.getAttribute('data-k').split('|')[2], Number(valOf(f)));
         if (s.keep) x.m = 'keep';
-        if (s.zero) x.z = 1;
+        if (it.kind === '自販機') x.vend = 1; /* 減っていたらサーバーが区分「リセット後」で記録する */
         push(x);
       });
-      var o = D.last[m.no + '|' + it.slot + '|c'];
-      if (rs && o && o.d === t) push(make(it, 'rs', s.rs));
-      else {
-        /* 送信待ちのリセットは、直した累計より後に送る(サーバーは先に累計が要る) */
-        var w = Q.filter(function (y) { return y.d === t && y.no === m.no && y.slot === it.slot && y.k === 'rs'; });
-        if (w.length) Q = Q.filter(function (y) { return w.indexOf(y) < 0; }).concat(w);
-      }
+      /* 前の版の手動リセットが送信待ちに残っていたら、直した累計より後に送る(サーバーは先に累計が要る) */
+      var w = Q.filter(function (y) { return y.d === t && y.no === m.no && y.slot === it.slot && y.k === 'rs'; });
+      if (w.length) Q = Q.filter(function (y) { return w.indexOf(y) < 0; }).concat(w);
       B[it.slot] = {};
     });
     setDraft(m.no, null); saveQ(); sset('data', JSON.stringify(D)); send(); beep();
@@ -493,9 +482,8 @@ function openM(no, ok) {
   ins.forEach(function (inp, i) {
     var f = inp.closest('.fld'), b = boothOf(f);
     inp.oninput = function () {
-      /* 打ち直したら、そのブースの確認(OK・据え置き・リセットだった)はやり直し */
-      var s = st(b); if (s.zero) fldsOf(b).forEach(function (x) { x.setAttribute('data-base', x.getAttribute('data-base0')); });
-      delete s.ok; delete s.keep; delete s.zero;
+      /* 打ち直したら、そのブースの確認(OK・据え置き)はやり直し */
+      var s = st(b); delete s.ok; delete s.keep;
       fldsOf(b).forEach(chk); b.querySelector('.bm').innerHTML = ''; update(b);
     };
     inp.onchange = function () {
@@ -514,21 +502,12 @@ function openM(no, ok) {
   booths.forEach(function (b) {
     var kp = b.querySelector('.kp');
     if (kp) kp.onclick = function () {
-      var s = st(b); fldsOf(b).forEach(function (f) { f.setAttribute('data-base', f.getAttribute('data-base0')); f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
-      delete s.zero; s.ok = true; s.keep = true; b._adv = true; note(b); update(b);
+      var s = st(b); fldsOf(b).forEach(function (f) { f.querySelector('.in').value = f.getAttribute('data-base'); chk(f); });
+      s.ok = true; s.keep = true; b._adv = true; note(b); update(b);
     };
     b.querySelector('.bm').onclick = function (e) {
-      var s = st(b);
-      if (e.target.closest('.fc')) s.ok = true;
-      else if (e.target.closest('.fz')) { s.ok = true; s.zero = true; fldsOf(b).forEach(function (f) { f.setAttribute('data-base', '0'); chk(f); }); }
-      else return;
-      note(b); update(b);
-    };
-    /* 自販機のリセット/取り消し(保存は「閉じる」で累計と一緒に) */
-    b.querySelector('.rsw').onclick = function (e) {
-      var on = e.target.closest('.rsb') ? 1 : e.target.closest('.rsu') ? 0 : -1; if (on < 0) return;
-      if (on && !confirm('回収してカウンターが0に戻りましたか?\n今日の売上は今の差のまま残り、次の入力は前回0から数えます。')) return;
-      st(b).rs = on; update(b);
+      if (!e.target.closest('.fc')) return;
+      st(b).ok = true; note(b); update(b);
     };
   });
   curSheet = { refresh: function () { booths.forEach(paint); }, leave: leave, dirty: dirty };
@@ -554,7 +533,6 @@ function openM(no, ok) {
   var dr = getDraft(m.no);
   if (dr) {
     Object.keys(dr.b || {}).forEach(function (s) { if (B[s]) B[s] = dr.b[s]; });
-    booths.forEach(function (b) { if (st(b).zero) fldsOf(b).forEach(function (f) { f.setAttribute('data-base', '0'); }); });
     ins.forEach(function (inp) { var k = inp.closest('.fld').getAttribute('data-k'); if (dr.v[k] !== undefined) inp.value = dr.v[k]; });
   }
   ins.forEach(function (inp) { chk(inp.closest('.fld')); });
