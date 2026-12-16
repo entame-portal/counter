@@ -76,6 +76,15 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .grd{display:grid;gap:8px;margin-top:12px}
 .grd .fld{align-content:start;margin-top:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:#121826;min-width:0}
 .grd .fld .k{display:flex;align-items:center;gap:5px;font-size:12px;min-width:0}.grd .fld .k .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-weight:600}
+/* Excelの行順(管理モード) */
+.otab{display:flex;gap:6px;margin-top:10px}.otab button{flex:1;padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:13px;font-weight:700}.otab button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.or{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin-bottom:4px}.or.gr{opacity:.5}.or.mv{border-color:var(--wa)}
+.or .rn{flex:0 0 34px;text-align:right;font-weight:800;font-size:14px;color:var(--mut)}.or .on{flex:1;min-width:0;font-size:14px}.or .on small{display:block;color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.or .ob{flex:0 0 auto;width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:15px;padding:0}.or .ob:disabled{opacity:.3}
+.or .ck{flex:0 0 22px;text-align:center;font-weight:800}.or .ck.ok{color:var(--ok)}.or .ck.wa{color:var(--wa)}.or .ck.ng{color:var(--er)}.or .xl{display:block;font-size:11px;color:var(--er);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osum{margin:8px 0;padding:10px;border-radius:10px;background:#0c111b;border:1px solid var(--line);font-size:13px;line-height:1.6}.osum b.ng{color:var(--er)}.osum b.ok{color:var(--ok)}
+textarea.in{font-size:14px;min-height:90px;resize:vertical}
+.btn:disabled{opacity:.45}
 .grd .fld .k b{flex:0 0 auto;font-size:13px;padding:1px 7px;border-radius:6px;background:#2a3245;color:var(--tx)}.grd .fld[data-kind=coin] .k b{background:rgba(79,140,255,.25)}.grd .fld[data-kind=prize] .k b{background:rgba(236,72,153,.25)}
 .grd .fld .in{font-size:24px;padding:10px;min-height:52px;width:100%}
 /* 3〜4列(4ブースの台など): 画面の端まで使い、ラベルは「番号+コイン/景品」と企画名の2段にする */
@@ -595,6 +604,86 @@ function amIn(id, lab, val, num, list) { return '<label for="' + id + '">' + lab
 function amSel(id, lab, opts, val) { return '<label for="' + id + '">' + lab + '</label><select id="' + id + '" class="in">' + opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
 function amV(sh, id) { var e = sh.querySelector('#' + id); return e ? e.value.trim() : ''; }
 function amReload() { return api({ a: 'init', t: sget('t') }).then(function (r) { D = r; mergeQ(); sset('data', JSON.stringify(D)); }); }
+/* Excelの行順: ポータルのインカム コピペの行の並び(企画の「並び」)を、欄ごとに↑↓・「○行目へ」で並べ替える。行番号はExcelの行(2行目から)。
+ * 保存はその欄だけ(ほかの欄は動かない)。開いたあとにほかの人が変えていたらサーバーが断るので読み直す。
+ * 照合: Excelの企画名の列を貼ると、行ごとに名前を比べて印を付ける(並べ替えの途中の順で比べる。保存はしない) */
+var OD = null;
+function onorm(s) { return String(s || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase(); }
+function amOrder() {
+  if (navigator.onLine === false) return toast('電波がないときは使えません');
+  var sh = amSheet('<h2>Excelの行順</h2><div class="sub">ポータルの「インカム コピペ」の行の並びです。Excelのインカム表の行と同じ順にします。</div><div id="odb" class="lst">読み込み中…</div>', 30);
+  var cur = 0, work = [], orig = [], xl = [];
+  var dirty = function () { return work.some(function (r, i) { return r.id !== orig[i]; }); };
+  var moved = function () { return work.filter(function (r, i) { return r.id !== orig[i]; }).length; };
+  /* 照合: Excelの名前とシステムの名前。同じ=○、片方がもう片方を含む=△(書き方の違い)、違う=✕ */
+  var cmp = function (i) {
+    if (!xl.length) return '';
+    var a = onorm(xl[i]), r = work[i], b = r ? onorm(r.name) : '';
+    if (!r) return a ? 'ng' : '';
+    if (!a) return 'ng';
+    return a === b ? 'ok' : (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) ? 'wa' : 'ng';
+  };
+  var summary = function () {
+    if (!xl.length) return '';
+    var n = Math.max(work.length, xl.length), ng = [], wa = 0;
+    for (var i = 0; i < n; i++) { var c = cmp(i); if (c === 'ng') ng.push(i); else if (c === 'wa') wa++; }
+    var h = '<div class="osum">Excel <b>' + xl.length + '</b>行 / ポータル <b>' + work.length + '</b>行' + (xl.length !== work.length ? ' <b class="ng">(' + Math.abs(xl.length - work.length) + '行の差)</b>' : '') + '<br>';
+    if (!ng.length) h += '<b class="ok">全部の行が合っています</b>' + (wa ? '(△ 書き方の違い ' + wa + '行)' : '');
+    else {
+      h += '<b class="ng">違う行 ' + ng.length + '</b>(最初は ' + (ng[0] + 2) + '行目)' + (wa ? '・△ 書き方の違い ' + wa + '行' : '');
+      /* ずれの見当: 最初に違う行から下を、1〜3行ずらして比べる */
+      var k = ng[0], best = 0, bd = 0;
+      [-3, -2, -1, 1, 2, 3].forEach(function (d) { var m = 0, t = 0; for (var j = k; j < xl.length; j++) { var r = work[j + d]; if (!r || !onorm(xl[j])) continue; t++; var a = onorm(xl[j]), b = onorm(r.name); if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) m++; } if (t && m / t > best) { best = m / t; bd = d; } });
+      if (best >= 0.6) h += '<br>' + (k + 2) + '行目から下が ' + Math.abs(bd) + '行ずれているようです(' + (bd > 0 ? 'Excelに無い行がポータルにあります' : 'ポータルに無い行がExcelにあります(欠番)') + ')';
+      var hasX = {}, hasP = {}; xl.forEach(function (s) { if (onorm(s)) hasX[onorm(s)] = 1; }); work.forEach(function (r) { hasP[onorm(r.name)] = 1; });
+      var onlyX = xl.filter(function (s) { var a = onorm(s); return a && !hasP[a] && !work.some(function (r) { var b = onorm(r.name); return a.indexOf(b) >= 0 || b.indexOf(a) >= 0; }); });
+      var onlyP = work.filter(function (r) { var b = onorm(r.name); return !hasX[b] && !xl.some(function (s) { var a = onorm(s); return a && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }); });
+      if (onlyX.length) h += '<br>ポータルに無い名前(' + onlyX.length + '): ' + esc(onlyX.slice(0, 5).join('、')) + (onlyX.length > 5 ? ' ほか' : '');
+      if (onlyP.length) h += '<br>Excelに無い名前(' + onlyP.length + '): ' + esc(onlyP.slice(0, 5).map(function (r) { return r.no + ' ' + r.name; }).join('、')) + (onlyP.length > 5 ? ' ほか' : '');
+    }
+    return h + '</div>';
+  };
+  var draw = function () {
+    var S = OD.sec[cur], n = Math.max(work.length, xl.length), h = '<div class="otab">' + OD.sec.map(function (s, i) { return '<button type="button" data-t="' + i + '" class="' + (i === cur ? 'on' : '') + '">' + esc(s.name) + ' ' + s.rows.length + '</button>'; }).join('') + '</div>';
+    h += '<h3><span>' + esc(S.name) + (S.key === 'ラクチャレ' ? '(coinと景品は同じ並び)' : '') + '</span><span>' + (dirty() ? '変わる行 ' + moved() : '') + '</span></h3>';
+    h += summary();
+    for (var i = 0; i < n; i++) {
+      var r = work[i], c = cmp(i), ck = c ? '<span class="ck ' + c + '">' + (c === 'ok' ? '○' : c === 'wa' ? '△' : '✕') + '</span>' : '';
+      var xs = xl.length && c !== 'ok' && xl[i] ? '<span class="xl">Excel: ' + esc(xl[i]) + '</span>' : '';
+      if (!r) { h += '<div class="or gr"><span class="rn">' + (i + 2) + '</span>' + ck + '<span class="on">(ポータルに行なし)' + xs + '</span></div>'; continue; }
+      h += '<div class="or' + (r.mark === '撤去' || r.mark === '終了' ? ' gr' : '') + (r.id !== orig[i] ? ' mv' : '') + '" data-i="' + i + '"><span class="rn">' + (i + 2) + '</span>' + ck +
+        '<span class="on">' + esc(r.name) + '<small>' + esc(r.no + (r.slot > 1 ? '-' + r.slot : '') + (r.mark ? '・' + r.mark + (r.mark === '撤去' || r.mark === '終了' ? '(今月は空欄の行)' : '') : '')) + '</small>' + xs + '</span>' +
+        '<button type="button" class="ob" data-a="u"' + (i ? '' : ' disabled') + ' aria-label="上へ">↑</button><button type="button" class="ob" data-a="d"' + (i < work.length - 1 ? '' : ' disabled') + ' aria-label="下へ">↓</button><button type="button" class="ob" data-a="g" aria-label="行を指定して移動">#</button></div>';
+    }
+    h += '<label for="oxl">照合: Excelの企画名の列(2行目から下)をコピーして貼る</label><textarea id="oxl" class="in" placeholder="Excelで企画名の列を選んでコピー → ここに貼る">' + esc(xl.join('\n')) + '</textarea>' +
+      '<div class="acts"><button type="button" class="btn sub" id="oxc">照合する</button><button type="button" class="btn sub" id="oxx">照合を消す</button></div>' +
+      '<div class="acts stick"><button type="button" class="btn sub" id="ocl">閉じる</button><button type="button" class="btn" id="osv"' + (dirty() ? '' : ' disabled') + '>保存</button></div>';
+    $('odb').innerHTML = h;
+    [].forEach.call($('odb').querySelectorAll('.otab button'), function (b) { b.onclick = function () { var t = +b.getAttribute('data-t'); if (t === cur) return; if (dirty() && !confirm('並べ替えを保存していません。捨てて欄を変えますか？')) return; pick(t); }; });
+    [].forEach.call($('odb').querySelectorAll('.or[data-i] .ob'), function (b) {
+      b.onclick = function () {
+        var i = +b.parentNode.getAttribute('data-i'), a = b.getAttribute('data-a'), to = a === 'u' ? i - 1 : a === 'd' ? i + 1 : -1;
+        if (a === 'g') { var v = prompt('何行目へ移動しますか？(2〜' + (work.length + 1) + ')', String(i + 2)); if (v == null) return; to = parseInt(String(v).normalize('NFKC'), 10) - 2; if (isNaN(to) || to < 0 || to >= work.length) return toast('2〜' + (work.length + 1) + 'の数字を入れてください'); }
+        if (to === i) return;
+        var y = window.scrollY, top = $('odb').parentNode.scrollTop, r = work.splice(i, 1)[0]; work.splice(to, 0, r); draw(); $('odb').parentNode.scrollTop = top;
+      };
+    });
+    $('oxc').onclick = function () { var t = $('oxl').value.replace(/\r/g, '').split('\n'); while (t.length && !t[t.length - 1].trim()) t.pop(); xl = t.map(function (s) { return s.split('\t')[0].trim(); }); if (!xl.length) return toast('Excelの企画名を貼ってください'); draw(); };
+    $('oxx').onclick = function () { xl = []; draw(); };
+    $('ocl').onclick = function () { if (dirty() && !confirm('並べ替えを保存していません。捨てて閉じますか？')) return; sh.remove(); };
+    $('osv').onclick = function () {
+      var m = moved(); if (!m) return;
+      if (!confirm(S.name + ': 位置が変わる行は ' + m + '行です。保存すると、ポータルのインカム コピペの並びがこの順になります(元に戻す機能はありません)。保存しますか？')) return;
+      var b = $('osv'); b.disabled = true; b.textContent = '保存中…';
+      api({ a: 'mordsave', t: sget('t'), key: S.key, ids: work.map(function (r) { return r.id; }), stamp: OD.stamp })
+        .then(function () { toast('並びを保存しました(' + m + '行)'); load(cur); })
+        .catch(function (e) { toast(e.message); if (/変わりました|そろって/.test(e.message)) load(cur); else { b.disabled = false; b.textContent = '保存'; } });
+    };
+  };
+  var pick = function (t) { cur = t; work = OD.sec[t].rows.slice(); orig = work.map(function (r) { return r.id; }); xl = []; draw(); };
+  var load = function (t) { $('odb').innerHTML = '読み込み中…'; return api({ a: 'morder', t: sget('t') }).then(function (r) { OD = r; pick(t || 0); }).catch(function (e) { $('odb').innerHTML = '<div class="msg">' + esc(e.message) + '</div><div class="acts"><button type="button" class="btn sub" id="ocl">閉じる</button></div>'; $('ocl').onclick = function () { sh.remove(); }; }); };
+  load(0);
+}
 function adminMode() {
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
   var sh = amSheet('<h2>管理モード</h2><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
@@ -605,10 +694,12 @@ function adminMode() {
       return '<button type="button" class="mi" data-no="' + esc(m.no) + '"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place, m.type].filter(Boolean).join(' ')) + '｜' + esc(m.items.map(function (i) { return i.name; }).join('・') || 'ブースなし') + '</small></span>' + pill + '</button>';
     };
     $('aml').innerHTML = '<div class="acts" style="margin-top:4px"><button type="button" class="btn" id="amadd">台を追加</button><button type="button" class="btn sub" id="amqr">QRを印刷(' + on.length + '台)</button></div>' +
+      '<button type="button" class="btn sub" id="amord" style="margin-top:10px">Excelの行順(コピペの並び替え・照合)</button>' +
       '<h3><span>台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')</span><span>押すと直せます</span></h3>' + ms.map(row).join('') +
       '<div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div>';
     $('amadd').onclick = function () { amAdd(null, draw); };
     $('amqr').onclick = function () { printLabels(on); };
+    $('amord').onclick = function () { amOrder(); };
     $('amx').onclick = function () { sh.remove(); main(); };
     [].forEach.call($('aml').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
   };
