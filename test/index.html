@@ -187,7 +187,7 @@ function load() {
   var cached = sget('data');
   if (cached) { try { D = JSON.parse(cached); main(); } catch (e) {} }
   if (!D) $('app').innerHTML = '<div class="card">読み込み中…</div>';
-  api({ a: 'init', t: sget('t') }).then(function (r) { D = r; sset('data', JSON.stringify(r)); mergeQ(); main(); })
+  api({ a: 'init', t: sget('t') }).then(function (r) { D = r; sset('data', JSON.stringify(r)); mergeQ(); main(); if (wantAdm && sget('adm')) { wantAdm = false; adminMode(); } })
     .catch(function (e) { if (e.srv && /ログイン/.test(e.message)) { sset('t', ''); sset('data', ''); sset('adm', ''); D = null; return showLogin(e.message); } if (!D) $('app').innerHTML = '<div class="card msg">' + esc(e.message) + '<button class="btn sub" type="button" onclick="load()">もう一度</button></div>'; else toast('最新を読めませんでした(前回の内容で続けます)'); });
 }
 /* 送信待ちの分も「最新」に反映(画面の済み・前回の数字が合うように) */
@@ -838,7 +838,17 @@ function printLabels(list) {
 if (window.qrcode) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
 if (ENV === 'test') $('envbar').classList.remove('hide');
-saveQ(); load(); send();
+/* ポータルからの入口: #s=店名 は店を選んだ状態に、#adm は管理者ログイン→管理モードへ直行(PINはここで入れる。URLに鍵は載せない)。
+ * 読んだら URL から消す(再読み込みでまた開かないように) */
+var wantAdm = false;
+(function () {
+  var h = location.hash.replace(/^#/, ''); if (!h) return;
+  var p = {}; h.split('&').forEach(function (x) { var i = x.indexOf('='); p[decodeURIComponent(i < 0 ? x : x.slice(0, i))] = i < 0 ? '1' : decodeURIComponent(x.slice(i + 1)); });
+  if (p.s && !sget('t')) sset('store', p.s);
+  if (p.adm) { wantAdm = true; if (!sget('t') || !sget('adm')) { sset('store', p.s || sget('store')); showLogin.adm = true; } }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+})();
+saveQ(); if (wantAdm && showLogin.adm) showLogin(); else load(); send();
 document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else { send(); if (D && sget('camok') && $('vid')) startCam(); } });
 netMark();
 </script>
