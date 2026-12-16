@@ -171,11 +171,11 @@ var KLAB = { c: 'カウンター', coin: 'コイン', prize: '景品', amt: '売
 function showLogin(msg) {
   stopCam(); $('mnu').classList.add('hide'); $('tst').textContent = '';
   var adm = !!showLogin.adm;
-  $('app').innerHTML = '<div class="card"><b style="font-size:18px">' + (adm ? '管理者ログイン' : 'ログイン') + '</b><div class="sub" style="color:var(--mut);font-size:13px;margin-top:4px">' + (adm ? 'ポータルの管理者PINで入ります。台の追加・撤去などができます(12時間有効)。' : '店の「入力用PIN」で入ります。一度入れば30日間そのまま使えます。') + '</div>' +
+  $('app').innerHTML = '<div class="card"><b style="font-size:18px">' + (adm ? '管理モードのログイン' : 'ログイン') + '</b><div class="sub" style="color:var(--mut);font-size:13px;margin-top:4px">' + (adm ? '八王子店はポータルの八王子店PIN、または管理者PINで入ります。企画の入れ替え・台の追加・撤去などができます(12時間有効)。' : '店の「入力用PIN」で入ります。カウンターの数字の入力だけができます。一度入れば30日間そのまま使えます。') + '</div>' +
     '<label for="lst">店舗</label><select id="lst" class="in"><option value="">読み込み中…</option></select>' +
-    '<label for="lpin">' + (adm ? '管理者PIN' : '入力用PIN') + '</label><input id="lpin" class="in" type="password" inputmode="numeric" autocomplete="off">' +
+    '<label for="lpin">' + (adm ? 'ポータルPIN(八王子店)か管理者PIN' : '入力用PIN') + '</label><input id="lpin" class="in" type="password" inputmode="numeric" autocomplete="off">' +
     '<div id="lmsg" class="msg">' + esc(msg || '') + '</div><button id="lbtn" class="btn" type="button">ログイン</button>' +
-    '<button id="ladm" class="lnk" type="button" style="margin-top:12px">' + (adm ? '店の入力用PINで入る' : '管理者として入る') + '</button></div>';
+    '<button id="ladm" class="lnk" type="button" style="margin-top:12px">' + (adm ? '店の入力用PINで入る(数字の入力だけ)' : '管理モードで入る(企画・台の変更)') + '</button></div>';
   $('ladm').onclick = function () { showLogin.adm = !adm; showLogin(); };
   api({ a: 'stores' }).then(function (r) {
     var last = sget('store');
@@ -383,7 +383,8 @@ function openM(no, ok) {
     if (!lay) h += '<div class="flds">' + it.ks.map(function (k) { return fldH(it, k); }).join('') + '</div>';
     h += '<div class="bm"></div><div class="ba">' +
       (canKeep ? '<button type="button" class="sb kp">前回と同じ(据え置き)</button>' : '') +
-      '<span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button></div></div>';
+      /* 企画を変えるのは管理モードの鍵だけ(入力用PINは数字の入力だけ) */
+      (sget('adm') ? '<span class="sp"></span><button type="button" class="lnk" data-pl="' + esc(it.id) + '">企画を変える</button>' : '') + '</div></div>';
   });
   h += '<div id="imsg2" class="msg" style="color:var(--ok)"></div><div class="acts stick"><button type="button" class="btn" id="icl">閉じる</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); sheetOpen = true;
@@ -523,7 +524,7 @@ function openM(no, ok) {
   $('icl').onclick = close;
   sh.onclick = function (e) {
     if (e.target === sh) leave();
-    var p = e.target.closest('[data-pl]'); if (!p) return;
+    var p = e.target.closest('[data-pl]'); if (!p || !sget('adm')) return;
     /* 企画を変える前に、入れた数字を保存する(今の企画の締めに使う) */
     if (dirty()) { if (!confirm('入れた数字を先に保存してから企画を変えます。よろしいですか?') || !commit()) return; }
     planEdit(m, p.getAttribute('data-pl'), sh);
@@ -595,7 +596,7 @@ function planEdit(m, pid, parent) {
   };
 }
 
-/* ---------- 管理モード(ポータルの管理者PINで入ったときだけ) ----------
+/* ---------- 管理モード(ポータルの管理者PIN、八王子は八王子店のポータルPINで入ったときだけ) ----------
  * 台の一覧(撤去も)・台の情報を直す・企画の打ち間違いを直す・台の追加・撤去・機種入れ替え(旧を撤去+新しい番号)・QR印刷。
  * 筐体番号は変えられない(記録とつながらなくなる)。撤去は行を消さず 稼働状態=撤去。電波がないと使えない */
 var AM = null;
