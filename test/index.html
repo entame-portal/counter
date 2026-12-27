@@ -42,7 +42,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .mi.done .no,.mi.keep .no{color:var(--ok)}.mi.yet .no{color:var(--mut)}
 .ms{flex:0 0 auto;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap}.ms.yet{background:#2a3245;color:var(--mut)}.ms.part{background:rgba(245,165,36,.18);color:var(--wa)}.ms.ok{background:rgba(47,191,113,.18);color:var(--ok)}
 .flt{display:flex;gap:8px;align-items:center;margin:4px 0 2px}.flt .sp{flex:1}.fb{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.flt{flex-wrap:wrap}.fs{max-width:38vw}.amtop{position:sticky;top:-16px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -16px 8px;padding:10px 16px;background:#151b28;border-bottom:1px solid var(--line)}.amtop b{font-size:15px}.amtop .sb{padding:8px 16px;font-size:15px}
+.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.flt{flex-wrap:wrap}.fs{max-width:38vw}.amtop{position:sticky;top:-16px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -16px 8px;padding:10px 16px;background:#151b28;border-bottom:1px solid var(--line)}.amtop b{font-size:15px}.tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0 12px;padding-bottom:2px;-webkit-overflow-scrolling:touch}.tb{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;white-space:nowrap}.tb.on{background:var(--acc);border-color:var(--acc);color:#fff}.tp[hidden]{display:none}.amtop .sb{padding:8px 16px;font-size:15px}
 .fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -692,7 +692,7 @@ function amOrder() {
 }
 /* 管理モードの台の絞り込み(検索・フロア・部門のAND。読み込み済みの一覧をその場で絞るだけ) */
 var AMF = { q: '', fl: '', dp: '' };
-function amNorm(s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/\s+/g, ''); }
+function amNorm(s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[\s\-‐‑‒–—―−ー－]+/g, ''); }
 function adminMode() {
   AMF = { q: '', fl: '', dp: '' };
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
@@ -742,18 +742,21 @@ var AM_LOAD = null;
 function amDone(msg, draw) { toast(msg); return Promise.all([AM_LOAD(), amReload()]).then(function () { draw(); }); }
 function amEdit(no, draw) {
   var m = AM.machines.filter(function (x) { return x.no === no; })[0], gone = m.st === '撤去';
-  var h = '<h2>' + esc(m.no) + ' ' + esc(m.mach) + '</h2><div class="sub">' + (gone ? '撤去した台です(見るだけ)' : '筐体番号は変えられません') + '</div>' +
-    amIn('aemach', '機種名', m.mach) + amSel('aetype', 'カウンター型', AM.types, m.type) + amSel('aest', '稼働状態', gone ? ['撤去'] : ['稼働', '休止'], m.st) +
-    amIn('aefl', 'フロア', m.floor) + amIn('aepl', '設置場所', m.place) + amIn('aeord', '並び(店内を回る順。小さいほど先)', m.ord, 1) + amIn('aenote', '備考', m.note) +
-    '<div id="aemsg" class="msg"></div>' + (gone ? '' : '<button type="button" class="btn" id="aesv">台の情報を保存</button>') +
-    '<h3 style="margin-top:18px">ブース(企画)</h3>' + (m.items.length ? m.items.map(function (it) {
+  var itemsH = (m.items.length ? m.items.map(function (it) {
       return '<div class="it"><div class="h"><b>' + it.slot + '. ' + esc(it.name) + '</b>' + (gone ? '' : '<button type="button" class="sb" data-pf="' + esc(it.id) + '">直す</button>') + '</div><small style="color:var(--mut);font-size:12px">' + esc([it.dept, it.unit !== '' ? '金種' + fmt(it.unit) + '円' : '', it.price !== '' ? '単価' + fmt(it.price) + '円' : '', it.pprice !== '' ? '景品' + fmt(it.pprice) + '円' : '', it.set !== '' ? '設定' + it.set + '回' : ''].filter(String).join('・')) + '</small></div>';
-    }).join('') : '<div class="sub">ブースはありません</div>') +
-    (gone || !m.items.length ? '' : '<h3 style="margin-top:18px">カウンターの配置</h3><div class="sub">' + (m.lay ? '機種「' + esc(m.mach) + '」: ' + m.lay.r + '行×' + m.lay.c + '列で並べています' : '縦並び(配置なし)') + '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn sub" id="aely">配置を決める</button></div>') +
-    (gone ? '' : '<div class="acts"><button type="button" class="btn sub" id="aeqr">この台のQRを印刷</button></div><div class="acts"><button type="button" class="btn sub" id="aesw">機種入れ替え</button><button type="button" class="btn sub" id="aert" style="color:var(--er)">撤去する</button></div>') +
-    '<div class="acts"><button type="button" class="btn sub" id="aecl">閉じる</button></div>';
+    }).join('') : '<div class="sub">ブースはありません</div>');
+  var basicH = amIn('aemach', '機種名', m.mach) + amSel('aetype', 'カウンター型', AM.types, m.type) + amSel('aest', '稼働状態', gone ? ['撤去'] : ['稼働', '休止'], m.st) +
+    amIn('aefl', 'フロア', m.floor) + amIn('aepl', '設置場所', m.place) + amIn('aeord', '並び(店内を回る順。小さいほど先)', m.ord, 1) + amIn('aenote', '備考', m.note) +
+    '<div id="aemsg" class="msg"></div>' + (gone ? '' : '<button type="button" class="btn" id="aesv">台の情報を保存</button>');
+  var layH = !m.items.length ? '<div class="sub">ブースがないので配置はありません</div>' : '<div class="sub">' + (m.lay ? '機種「' + esc(m.mach) + '」: ' + m.lay.r + '行×' + m.lay.c + '列で並べています' : '縦並び(配置なし)') + '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn sub" id="aely">配置を決める</button></div>';
+  var dangerH = '<div class="acts"><button type="button" class="btn sub" id="aeqr">この台のQRを印刷</button></div><div class="acts"><button type="button" class="btn sub" id="aesw">機種入れ替え</button><button type="button" class="btn sub" id="aert" style="color:var(--er)">撤去する</button></div>';
+  var tabs = gone ? [['企画', itemsH], ['基本設定', basicH]] : [['企画', itemsH], ['基本設定', basicH], ['配置', layH], ['QR・撤去', dangerH]];
+  var h = '<div class="amtop"><b>' + esc(m.no) + ' ' + esc(m.mach) + '</b><button type="button" class="sb" id="aecl">閉じる</button></div><div class="sub">' + (gone ? '撤去した台です(見るだけ)' : '筐体番号は変えられません') + '</div>' +
+    '<div class="tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" class="tb' + (i ? '' : ' on') + '" data-tb="' + i + '">' + t[0] + '</button>'; }).join('') + '</div>' +
+    tabs.map(function (t, i) { return '<div class="tp" data-tp="' + i + '"' + (i ? ' hidden' : '') + '>' + t[1] + '</div>'; }).join('');
   var sh = amSheet(h, 30), close = function () { sh.remove(); };
   $('aecl').onclick = close;
+  [].forEach.call(sh.querySelectorAll('.tb'), function (t) { t.onclick = function () { var k = t.getAttribute('data-tb'); [].forEach.call(sh.querySelectorAll('.tb'), function (x) { x.classList.toggle('on', x === t); }); [].forEach.call(sh.querySelectorAll('.tp'), function (x) { x.hidden = x.getAttribute('data-tp') !== k; }); }; });
   if (gone) return;
   $('aesv').onclick = function () {
     if (amV(sh, 'aetype') !== m.type && m.items.length && !confirm('カウンター型を変えると、入力する欄が変わります(前回の数字とつながらないことがあります)。変えますか?')) return;
