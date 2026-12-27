@@ -42,7 +42,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .mi.done .no,.mi.keep .no{color:var(--ok)}.mi.yet .no{color:var(--mut)}
 .ms{flex:0 0 auto;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap}.ms.yet{background:#2a3245;color:var(--mut)}.ms.part{background:rgba(245,165,36,.18);color:var(--wa)}.ms.ok{background:rgba(47,191,113,.18);color:var(--ok)}
 .flt{display:flex;gap:8px;align-items:center;margin:4px 0 2px}.flt .sp{flex:1}.fb{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
+.fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.flt{flex-wrap:wrap}.fs{max-width:38vw}.amtop{position:sticky;top:-16px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -16px 8px;padding:10px 16px;background:#151b28;border-bottom:1px solid var(--line)}.amtop b{font-size:15px}.amtop .sb{padding:8px 16px;font-size:15px}
+.fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .sheet h2{margin:0 0 4px;font-size:22px}
@@ -238,7 +239,9 @@ function main() {
 }
 /* 済/未の一覧: サーバーの並び(筐体の「並び」=店内を回る順→フロア→番号)のまま、フロアごとに見出し。
  * 絞り込み「未だけ」「部門」は端末に覚える。部門で絞ると、その部門のブースがある台だけ・その部門のブースだけで済/未を見る */
-var FY = sget('fy') === '1', FD = sget('fd');
+var FY = sget('fy') === '1', FD = sget('fd'), FF = sget('ff');
+function floorsOf() { var o = [], u = false; D.machines.forEach(function (m) { if (m.floor) { if (o.indexOf(m.floor) < 0) o.push(m.floor); } else u = true; }); if (u) o.push('フロア未設定'); return o; }
+function inFloor(m) { return !FF || (FF === 'フロア未設定' ? !m.floor : m.floor === FF); }
 function deptsOf() { var o = {}; D.machines.forEach(function (m) { m.items.forEach(function (i) { if (i.dept) o[i.dept] = 1; }); }); return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'ja'); }); }
 function itsOf(m) { return FD ? m.items.filter(function (i) { return i.dept === FD; }) : m.items; }
 function stOf(m) {
@@ -251,20 +254,22 @@ function stOf(m) {
 }
 function drawList() {
   var ds = deptsOf(); if (FD && ds.indexOf(FD) < 0) { FD = ''; sset('fd', ''); }
-  var vis = D.machines.filter(function (m) { return itsOf(m).length; }), visR = vis.filter(function (m) { return !/^opt/.test(stOf(m)); }), yetN = visR.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
+  var fls = floorsOf(); if (FF && fls.indexOf(FF) < 0) { FF = ''; sset('ff', ''); }
+  var vis = D.machines.filter(function (m) { return inFloor(m) && itsOf(m).length; }), visR = vis.filter(function (m) { return !/^opt/.test(stOf(m)); }), yetN = visR.filter(function (m) { return stOf(m) !== 'done' && stOf(m) !== 'keep'; }).length;
   var list = FY ? vis.filter(function (m) { var s = stOf(m); return s === 'yet' || s === 'part'; }) : vis;
   var BAD = { yet: '<span class="ms yet">未</span>', part: '<span class="ms part">一部</span>', done: '<span class="ms ok">✓ 済</span>', keep: '<span class="ms ok">✓ 据え置き</span>', opt: '<span class="ms">任意</span>', optd: '<span class="ms ok">✓ 入力済</span>' };
   var dr = drafts(), t = today();
   var badge = function (m, s) { if (dr[D.store + ':' + m.no]) return '<span class="ms part">未保存</span>'; return BAD[s] + (Q.some(function (x) { return x.d === t && x.no === m.no; }) ? '<span class="ms part">送信待ち</span>' : ''); };
   var row = function (m) { var s = stOf(m); return '<button type="button" class="mi ' + s + '" data-no="' + esc(m.no) + '" onclick="openM(this.getAttribute(\'data-no\'))"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc(m.place) + (m.place ? '｜' : '') + esc(itsOf(m).map(function (i) { return i.name; }).join('・')) + '</small></span>' + badge(m, s) + '</button>'; };
-  var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + visR.length + '台</span></div>';
+  var h = '<div class="flt"><button type="button" class="fb' + (FY ? ' on' : '') + '" id="fy">未だけ</button><select id="fd" class="fs"><option value="">部門: すべて</option>' + ds.map(function (d) { return '<option' + (d === FD ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select><select id="ff" class="fs"><option value="">フロア: すべて</option>' + fls.map(function (f) { return '<option' + (f === FF ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select><span class="sp"></span><span class="fc2">未 ' + yetN + ' / ' + visR.length + '台</span></div>';
   if (!D.machines.length) h += '<div class="card">入力する筐体がまだありません。企画シートに筐体番号を入れるか、筐体シートで稼働状態・カウンター型を確かめてください。</div>';
-  else if (!list.length) h += '<div class="card">' + (FY ? 'まだの台はありません' : 'この部門の台はありません') + '</div>';
+  else if (!list.length) h += '<div class="card">' + (FY ? 'まだの台はありません' : 'この条件の台はありません') + '</div>';
   var fl = null;
   list.forEach(function (m) { if (m.floor !== fl) { fl = m.floor; h += '<h3><span>' + esc(fl || 'フロア未設定') + '</span></h3>'; } h += row(m); });
   $('lst2').innerHTML = h + (list.length ? '<div class="hint">QRが読めないときは台を押して入力</div>' : '');
   $('fy').onclick = function () { FY = !FY; sset('fy', FY ? '1' : ''); drawList(); };
   $('fd').onchange = function () { FD = this.value; sset('fd', FD); drawList(); };
+  $('ff').onchange = function () { FF = this.value; sset('ff', FF); drawList(); };
 }
 
 /* ---------- カメラ。BarcodeDetector があればそれ(速い)、無ければ jsQR ---------- */
@@ -687,7 +692,7 @@ function amOrder() {
 }
 function adminMode() {
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
-  var sh = amSheet('<h2>管理モード</h2><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
+  var sh = amSheet('<div class="amtop"><b>管理モード</b><button type="button" class="sb" id="amx0">閉じる</button></div><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
   var draw = function () {
     var ms = AM.machines, on = ms.filter(function (m) { return m.st !== '撤去'; });
     var row = function (m) {
@@ -704,6 +709,7 @@ function adminMode() {
     $('amx').onclick = function () { sh.remove(); main(); };
     [].forEach.call($('aml').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
   };
+  $('amx0').onclick = function () { sh.remove(); main(); };
   var load = function () { return api({ a: 'mlist', t: sget('t') }).then(function (r) { AM = r; draw(); }); };
   load().catch(function (e) { $('aml').innerHTML = '<div class="msg">' + esc(e.message) + '</div><div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div>'; $('amx').onclick = function () { sh.remove(); }; });
   AM_LOAD = load;
