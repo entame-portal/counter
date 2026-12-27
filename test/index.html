@@ -690,24 +690,47 @@ function amOrder() {
   var load = function (t) { $('odb').innerHTML = '読み込み中…'; return api({ a: 'morder', t: sget('t') }).then(function (r) { OD = r; pick(t || 0); }).catch(function (e) { $('odb').innerHTML = '<div class="msg">' + esc(e.message) + '</div><div class="acts"><button type="button" class="btn sub" id="ocl">閉じる</button></div>'; $('ocl').onclick = function () { sh.remove(); }; }); };
   load(0);
 }
+/* 管理モードの台の絞り込み(検索・フロア・部門のAND。読み込み済みの一覧をその場で絞るだけ) */
+var AMF = { q: '', fl: '', dp: '' };
+function amNorm(s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/\s+/g, ''); }
 function adminMode() {
+  AMF = { q: '', fl: '', dp: '' };
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
   var sh = amSheet('<div class="amtop"><b>管理モード</b><button type="button" class="sb" id="amx0">閉じる</button></div><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
   var draw = function () {
     var ms = AM.machines, on = ms.filter(function (m) { return m.st !== '撤去'; });
+    var fls = [], dps = [], nofl = false;
+    ms.forEach(function (m) { if (m.floor) { if (fls.indexOf(m.floor) < 0) fls.push(m.floor); } else nofl = true; m.items.forEach(function (i) { if (i.dept && dps.indexOf(i.dept) < 0) dps.push(i.dept); }); });
+    if (nofl) fls.push('フロア未設定');
+    dps.sort(function (a, b) { return a.localeCompare(b, 'ja'); });
+    if (AMF.fl && fls.indexOf(AMF.fl) < 0) AMF.fl = '';
+    if (AMF.dp && dps.indexOf(AMF.dp) < 0) AMF.dp = '';
     var row = function (m) {
       var pill = m.st === '撤去' ? '<span class="ms yet">撤去</span>' : m.st === '休止' ? '<span class="ms part">休止</span>' : m.type === 'カウンターなし' ? '<span class="ms">任意入力</span>' : '';
       return '<button type="button" class="mi" data-no="' + esc(m.no) + '"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place, m.type].filter(Boolean).join(' ')) + '｜' + esc(m.items.map(function (i) { return i.name; }).join('・') || 'ブースなし') + '</small></span>' + pill + '</button>';
     };
     $('aml').innerHTML = '<div class="acts" style="margin-top:4px"><button type="button" class="btn" id="amadd">台を追加</button><button type="button" class="btn sub" id="amqr">QRを印刷(' + on.length + '台)</button></div>' +
       '<button type="button" class="btn sub" id="amord" style="margin-top:10px">Excelの行順(コピペの並び替え・照合)</button>' +
-      '<h3><span>台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')</span><span>押すと直せます</span></h3>' + ms.map(row).join('') +
+      '<div class="flt" style="margin-top:10px"><input id="amq" class="in" type="search" placeholder="筐体番号・機種名・企画名で探す" autocomplete="off" style="font-size:16px;padding:8px 12px;flex:1 1 100%" value="' + esc(AMF.q) + '"><select id="amfl" class="fs"><option value="">フロア: すべて</option>' + fls.map(function (f) { return '<option' + (f === AMF.fl ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select><select id="amdp" class="fs"><option value="">部門: すべて</option>' + dps.map(function (d) { return '<option' + (d === AMF.dp ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="amlist"></div>' +
       '<div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div>';
+    var list = function () {
+      var q = amNorm(AMF.q), vis = ms.filter(function (m) {
+        if (AMF.fl && (AMF.fl === 'フロア未設定' ? m.floor : m.floor !== AMF.fl)) return false;
+        if (AMF.dp && !m.items.some(function (i) { return i.dept === AMF.dp; })) return false;
+        return !q || amNorm([m.no, m.mach].concat(m.items.map(function (i) { return i.name; })).join(' ')).indexOf(q) >= 0;
+      }), von = vis.filter(function (m) { return m.st !== '撤去'; }).length;
+      $('amlist').innerHTML = '<h3><span>' + (vis.length === ms.length ? '台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')' : '該当 ' + vis.length + '台(撤去 ' + (vis.length - von) + ')') + '</span><span>押すと直せます</span></h3>' + (vis.length ? vis.map(row).join('') : '<div class="msg">この条件の台はありません</div>');
+      [].forEach.call($('amlist').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
+    };
+    $('amq').oninput = function () { AMF.q = this.value; list(); };
+    $('amfl').onchange = function () { AMF.fl = this.value; list(); };
+    $('amdp').onchange = function () { AMF.dp = this.value; list(); };
+    list();
     $('amadd').onclick = function () { amAdd(null, draw); };
     $('amqr').onclick = function () { printLabels(on); };
     $('amord').onclick = function () { amOrder(); };
     $('amx').onclick = function () { sh.remove(); main(); };
-    [].forEach.call($('aml').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
   };
   $('amx0').onclick = function () { sh.remove(); main(); };
   var load = function () { return api({ a: 'mlist', t: sget('t') }).then(function (r) { AM = r; draw(); }); };
