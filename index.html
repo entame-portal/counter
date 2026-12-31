@@ -44,6 +44,12 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .flt{display:flex;gap:8px;align-items:center;margin:4px 0 2px}.flt .sp{flex:1}.fb{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .fs{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 10px;font-size:16px;max-width:45vw}.flt{flex-wrap:wrap}.fs{max-width:38vw}.amtop{position:sticky;top:-16px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -16px 8px;padding:10px 16px;background:#151b28;border-bottom:1px solid var(--line)}.amtop b{font-size:15px}.tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0 12px;padding-bottom:2px;-webkit-overflow-scrolling:touch}.tb{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;white-space:nowrap}.tb.on{background:var(--acc);border-color:var(--acc);color:#fff}.tp[hidden]{display:none}.amtop .sb{padding:8px 16px;font-size:15px}
 .fc2{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.hint{text-align:center;color:var(--mut);font-size:12px;margin:10px 0 20px}
+/* 管理モードの一括操作(複数の台を選ぶ・全ブース編集) */
+.mrow{display:flex;align-items:stretch;gap:6px;margin-bottom:6px}.mrow .mi{margin-bottom:0;flex:1;min-width:0;width:auto}.mck{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:40px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.mck input{width:22px;height:22px;accent-color:var(--acc)}.mrow>.sb{flex:0 0 auto;align-self:center}
+.bulkbar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:6px;margin:10px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);background:#0b1020;border-top:1px solid var(--acc)}.bulkbar[hidden]{display:none}.bulkbar b{flex:1;font-size:14px}.bulkbar .sb{font-size:14px;padding:9px 11px}.bulkbar .sb.er{color:var(--er);border-color:var(--er)}
+.becard{border:1px solid var(--line);border-radius:14px;padding:4px 12px 12px;margin-top:10px;background:var(--card)}.becard .h{display:flex;gap:8px;align-items:baseline;margin-top:8px}.becard .h small{color:var(--mut);font-size:12px}.becard label{display:block;color:var(--mut);font-size:12px;font-weight:700;margin:10px 0 4px}.becard .in{font-size:17px;padding:10px}.becard .r2{display:flex;gap:8px}.becard .r2>div{flex:1;min-width:0}.becard .coinonly{margin-top:10px;font-size:12px;color:var(--mut);background:#10162a;border-radius:8px;padding:8px 10px}.mc{color:var(--acc);font-size:13px;font-weight:800;margin:16px 0 -2px}
+.seg{display:flex;gap:6px;margin:10px 0 4px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 6px;font-size:14px;font-weight:800}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cfi{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.cfi small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.cfi .ar{color:var(--acc);font-weight:800}.cfi .pr{color:var(--wa);font-weight:800}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet .bd{background:#151b28;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .sheet h2{margin:0 0 4px;font-size:22px}
@@ -565,6 +571,8 @@ window.addEventListener('beforeunload', function (e) { if (curSheet && curSheet.
 /* ---------- 企画の入れ替え(同じ筐体・同じカウンターのまま、中身の企画だけ変える) ---------- */
 /* 企画の入れ替え(管理モードの「企画」タブから。入力画面からは呼ばない): 旧の企画を今日で締めて、同じブースに新しい企画を起こす。
  * カウンターはブースに付いているので、前回の数字はそのまま新しい企画に続く。決めるもの: 企画名・部門・金種/単価(ラクチャレは景品単価・設定回数も) */
+/* 景品カウンターを使う部門か(サーバーの icPrizeDept_ と同じ): 部門が空か「トレカ」を含むとき(トレカラクチャレ)だけ。おもちゃ等はコインだけ */
+function isPrizeDept(d) { var v = String(d == null ? '' : d).normalize('NFKC').replace(/\s+/g, ''); return v === '' || v.indexOf('トレカ') >= 0; }
 function planEdit(m, pid, done) {
   if (navigator.onLine === false) return toast('電波がないときは企画を変えられません');
   var it = m.items.filter(function (x) { return x.id === pid; })[0], t = today();
@@ -576,11 +584,12 @@ function planEdit(m, pid, done) {
     inp('pn', '新しい企画名', '') + inp('pd', '部門', it.dept) + '<datalist id="pdl">' + ds.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
     (it.kind === 'カウンター' ? inp('pu', '金種(カウンター1つ分の金額)', it.unit, 1) : '') +
     inp('pp', it.kind === 'ラクチャレ' ? '単価(1プレイの金額)' : '単価(1回の金額)', it.price, 1) +
-    (it.kind === 'ラクチャレ' ? inp('pr', '景品単価', it.pprice, 1) + inp('ps', '設定回数', it.set, 1) : '') +
+    (it.kind === 'ラクチャレ' ? '<div id="prw"' + (isPrizeDept(it.dept) ? '' : ' hidden') + '>' + inp('pr', '景品単価', it.pprice, 1) + '</div>' + inp('ps', '設定回数', it.set, 1) : '') +
     '<div id="pmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="pcl">やめる</button><button type="button" class="btn" id="psv">変える</button></div>';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.style.zIndex = 30; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh);
   var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
   setTimeout(function () { $('pn').focus(); }, 250);
+  if ($('prw')) $('pd').oninput = function () { $('prw').hidden = !isPrizeDept(this.value); };
   $('pcl').onclick = function () { sh.remove(); };
   $('psv').onclick = function () {
     if (!v('pn')) { $('pmsg').textContent = '企画名を入れてください'; return; }
@@ -686,10 +695,10 @@ function amOrder() {
   load(0);
 }
 /* 管理モードの台の絞り込み(検索・フロア・部門のAND。読み込み済みの一覧をその場で絞るだけ) */
-var AMF = { q: '', fl: '', dp: '' };
+var AMF = { q: '', fl: '', dp: '' }, AMSEL = {};
 function amNorm(s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[\s\-‐‑‒–—―−ー－]+/g, ''); }
 function adminMode() {
-  AMF = { q: '', fl: '', dp: '' };
+  AMF = { q: '', fl: '', dp: '' }; AMSEL = {};
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
   var sh = amSheet('<div class="amtop"><b>管理モード</b><button type="button" class="sb" id="amx0">閉じる</button></div><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
   var draw = function () {
@@ -704,24 +713,43 @@ function adminMode() {
       var pill = m.st === '撤去' ? '<span class="ms yet">撤去</span>' : m.st === '休止' ? '<span class="ms part">休止</span>' : m.type === 'カウンターなし' ? '<span class="ms">任意入力</span>' : '';
       return '<button type="button" class="mi" data-no="' + esc(m.no) + '"><span class="no">' + esc(m.no) + '</span><span class="nm"><b>' + esc(m.mach) + '</b><small>' + esc([m.floor, m.place, m.type].filter(Boolean).join(' ')) + '｜' + esc(m.items.map(function (i) { return i.name; }).join('・') || 'ブースなし') + '</small></span>' + pill + '</button>';
     };
+    var rowW = function (m) {
+      var gone = m.st === '撤去';
+      return '<div class="mrow">' + (gone ? '' : '<label class="mck"><input type="checkbox" data-ck="' + esc(m.no) + '"' + (AMSEL[m.no] ? ' checked' : '') + ' aria-label="' + esc(m.no) + 'を選ぶ"></label>') + row(m) +
+        (!gone && m.items.length > 1 ? '<button type="button" class="sb" data-ga="' + esc(m.no) + '">全ブース</button>' : '') + '</div>';
+    };
     $('aml').innerHTML = '<div class="acts" style="margin-top:4px"><button type="button" class="btn" id="amadd">台を追加</button><button type="button" class="btn sub" id="amqr">QRを印刷(' + on.length + '台)</button></div>' +
       '<button type="button" class="btn sub" id="amord" style="margin-top:10px">Excelの行順(コピペの並び替え・照合)</button>' +
       '<div class="flt" style="margin-top:10px"><input id="amq" class="in" type="search" placeholder="筐体番号・機種名・企画名で探す" autocomplete="off" style="font-size:16px;padding:8px 12px;flex:1 1 100%" value="' + esc(AMF.q) + '"><select id="amfl" class="fs"><option value="">フロア: すべて</option>' + fls.map(function (f) { return '<option' + (f === AMF.fl ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select><select id="amdp" class="fs"><option value="">部門: すべて</option>' + dps.map(function (d) { return '<option' + (d === AMF.dp ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></div>' +
       '<div id="amlist"></div>' +
-      '<div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div>';
+      '<div class="acts"><button type="button" class="btn sub" id="amx">閉じる</button></div><div class="bulkbar" id="ambar" hidden></div>';
     var list = function () {
       var q = amNorm(AMF.q), vis = ms.filter(function (m) {
         if (AMF.fl && (AMF.fl === 'フロア未設定' ? m.floor : m.floor !== AMF.fl)) return false;
         if (AMF.dp && !m.items.some(function (i) { return i.dept === AMF.dp; })) return false;
         return !q || amNorm([m.no, m.mach].concat(m.items.map(function (i) { return i.name; })).join(' ')).indexOf(q) >= 0;
       }), von = vis.filter(function (m) { return m.st !== '撤去'; }).length;
-      $('amlist').innerHTML = '<h3><span>' + (vis.length === ms.length ? '台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')' : '該当 ' + vis.length + '台(撤去 ' + (vis.length - von) + ')') + '</span><span>押すと直せます</span></h3>' + (vis.length ? vis.map(row).join('') : '<div class="msg">この条件の台はありません</div>');
+      $('amlist').innerHTML = '<h3><span>' + (vis.length === ms.length ? '台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')' : '該当 ' + vis.length + '台(撤去 ' + (vis.length - von) + ')') + '</span><span>押すと直せます</span></h3>' + (vis.some(function (m) { return m.st !== '撤去'; }) ? '<div class="flt"><button type="button" class="fb" id="amsall">表示中の稼働台をすべて選ぶ</button><span class="fc2">左のチェックで複数選べます</span></div>' : '') + (vis.length ? vis.map(rowW).join('') : '<div class="msg">この条件の台はありません</div>');
       [].forEach.call($('amlist').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
+      [].forEach.call($('amlist').querySelectorAll('[data-ck]'), function (c) { c.onchange = function () { var n = c.getAttribute('data-ck'); if (c.checked) AMSEL[n] = 1; else delete AMSEL[n]; bar(); }; });
+      [].forEach.call($('amlist').querySelectorAll('[data-ga]'), function (b) { b.onclick = function () { amGrid([ms.filter(function (m) { return m.no === b.getAttribute('data-ga'); })[0]], draw); }; });
+      if ($('amsall')) $('amsall').onclick = function () { vis.forEach(function (m) { if (m.st !== '撤去') AMSEL[m.no] = 1; }); list(); bar(); };
+    };
+    /* 選んだ台への一括操作バー(まとめて編集・配置変更・撤去)。選んだ台のうち撤去済み・消えた台は数えない */
+    var picked = function () { return ms.filter(function (m) { return AMSEL[m.no] && m.st !== '撤去'; }); };
+    var bar = function () {
+      var ps = picked(), b = $('ambar'); b.hidden = !ps.length;
+      if (!ps.length) { b.innerHTML = ''; return; }
+      b.innerHTML = '<b>' + ps.length + '台を選択中</b><button type="button" class="sb" id="ambe">まとめて編集</button><button type="button" class="sb" id="ambm">配置変更</button><button type="button" class="sb er" id="ambr">撤去</button><button type="button" class="sb" id="ambx">解除</button>';
+      $('ambx').onclick = function () { AMSEL = {}; list(); bar(); };
+      $('ambe').onclick = function () { amGrid(picked(), draw); };
+      $('ambm').onclick = function () { amBulkMove(picked(), draw); };
+      $('ambr').onclick = function () { amBulkRetire(picked(), draw); };
     };
     $('amq').oninput = function () { AMF.q = this.value; list(); };
     $('amfl').onchange = function () { AMF.fl = this.value; list(); };
     $('amdp').onchange = function () { AMF.dp = this.value; list(); };
-    list();
+    list(); bar();
     $('amadd').onclick = function () { amAdd(null, draw); };
     $('amqr').onclick = function () { printLabels(on); };
     $('amord').onclick = function () { amOrder(); };
@@ -746,12 +774,13 @@ function amEdit(no, draw) {
     '<div id="aemsg" class="msg"></div>' + (gone ? '' : '<button type="button" class="btn" id="aesv">台の情報を保存</button>');
   var layH = !m.items.length ? '<div class="sub">ブースがないので配置はありません</div>' : '<div class="sub">' + (m.lay ? '機種「' + esc(m.mach) + '」: ' + m.lay.r + '行×' + m.lay.c + '列で並べています' : '縦並び(配置なし)') + '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn sub" id="aely">配置を決める</button></div>';
   var dangerH = '<div class="acts"><button type="button" class="btn sub" id="aeqr">この台のQRを印刷</button></div><div class="acts"><button type="button" class="btn sub" id="aesw">機種入れ替え</button><button type="button" class="btn sub" id="aert" style="color:var(--er)">撤去する</button></div>';
-  var tabs = gone ? [['企画', itemsH], ['基本設定', basicH]] : [['企画', itemsH + planNote], ['基本設定', basicH], ['配置', layH], ['QR・撤去', dangerH]];
+  var tabs = gone ? [['企画', itemsH], ['基本設定', basicH]] : [['企画', itemsH + planNote + (m.items.length > 1 ? '<button type="button" class="btn sub" id="aega" style="margin-top:10px">全ブースをまとめて編集</button>' : '')], ['基本設定', basicH], ['配置', layH], ['QR・撤去', dangerH]];
   var h = '<div class="amtop"><b>' + esc(m.no) + ' ' + esc(m.mach) + '</b><button type="button" class="sb" id="aecl">閉じる</button></div><div class="sub">' + (gone ? '撤去した台です(見るだけ)' : '筐体番号は変えられません') + '</div>' +
     '<div class="tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" class="tb' + (i ? '' : ' on') + '" data-tb="' + i + '">' + t[0] + '</button>'; }).join('') + '</div>' +
     tabs.map(function (t, i) { return '<div class="tp" data-tp="' + i + '"' + (i ? ' hidden' : '') + '>' + t[1] + '</div>'; }).join('');
   var sh = amSheet(h, 30), close = function () { sh.remove(); };
   $('aecl').onclick = close;
+  if ($('aega')) $('aega').onclick = function () { close(); amGrid([m], draw); };
   [].forEach.call(sh.querySelectorAll('.tb'), function (t) { t.onclick = function () { var k = t.getAttribute('data-tb'); [].forEach.call(sh.querySelectorAll('.tb'), function (x) { x.classList.toggle('on', x === t); }); [].forEach.call(sh.querySelectorAll('.tp'), function (x) { x.hidden = x.getAttribute('data-tp') !== k; }); }; });
   if (gone) return;
   $('aesv').onclick = function () {
@@ -783,7 +812,7 @@ var AKS = { '累計カウンター': ['c'], 'カウンター': ['c'], 'ラクチ
 function amLay(m, closeParent, draw) {
   if (!m.mach) return toast('先に機種名を入れて保存してください');
   var opts = [['', '(空き)']];
-  m.items.forEach(function (it) { (AKS[m.type] || AKS[it.kind] || ['c']).forEach(function (k) { opts.push([it.slot + ':' + k, it.slot + ' ' + (m.type === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '・' + it.name]); }); });
+  m.items.forEach(function (it) { (AKS[m.type] || AKS[it.kind] || ['c']).forEach(function (k) { if (k === 'prize' && !isPrizeDept(it.dept)) return; opts.push([it.slot + ':' + k, it.slot + ' ' + (m.type === '自販機' ? '累計金額' : k === 'amt' ? '売上金額' : KLAB[k]) + '・' + it.name]); }); });
   /* 今の配置。無ければ ブースごとに1行(ラクチャレは コイン・景品 の2列) */
   var L = m.lay ? { r: m.lay.r, c: m.lay.c, cells: m.lay.cells.slice() } : (function () { var per = Math.max(1, Math.round((opts.length - 1) / m.items.length)); return { r: Math.min(4, m.items.length), c: Math.min(4, per), cells: opts.slice(1).map(function (o) { return o[0]; }) }; })();
   var h = '<h2>カウンターの配置</h2><div class="sub">機種「' + esc(m.mach) + '」の台すべてに効きます。物理のカウンターの並び(上の行の左から)に合わせて、マスに欄を選んでください。表示の並びだけで、保存・集計・Excel貼り付けの順は変わりません。</div>' +
@@ -824,9 +853,10 @@ function amPlanFix(m, pid, closeParent, draw) {
   var h = '<h2>企画を直す</h2><div class="sub">' + esc(m.no) + ' のブース' + it.slot + '。打ち間違いを直すだけです(企画を入れ替えるときは、閉じて「企画を変える」を使います)</div>' +
     amIn('pfn', '企画名', it.name) + amIn('pfd', '部門', it.dept, 0, 'amdl') + '<datalist id="amdl">' + AM.depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
     (it.kind === 'カウンター' ? amIn('pfu', '金種', it.unit, 1) : '') + amIn('pfp', '単価', it.price, 1) +
-    (it.kind === 'ラクチャレ' ? amIn('pfr', '景品単価', it.pprice, 1) + amIn('pfs', '設定回数', it.set, 1) : '') +
+    (it.kind === 'ラクチャレ' ? '<div id="pfw"' + (isPrizeDept(it.dept) ? '' : ' hidden') + '>' + amIn('pfr', '景品単価', it.pprice, 1) + '</div>' + amIn('pfs', '設定回数', it.set, 1) : '') +
     '<div id="pfmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="pfcl">やめる</button><button type="button" class="btn" id="pfsv">保存</button></div>';
   var sh = amSheet(h, 35);
+  if ($('pfw')) $('pfd').oninput = function () { $('pfw').hidden = !isPrizeDept(this.value); };
   $('pfcl').onclick = function () { sh.remove(); };
   $('pfsv').onclick = function () {
     this.disabled = true;
@@ -863,8 +893,8 @@ function amAdd(old, draw) {
   var bHtml = function (i, type) {
     var k = type === '累計カウンター' ? 'カウンター' : type, f = function (c, lab, num, list) { return '<label>' + lab + '</label><input class="in" data-f="' + c + '"' + (num ? ' inputmode="numeric"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + '>'; };
     return '<div class="it ab" data-i="' + i + '"><div class="h"><b>ブース' + i + '</b><button type="button" class="sb" data-rm="1">消す</button></div>' + f('name', '企画名') + f('dept', '部門', 0, 'amdl2') +
-      (k === 'カウンター' ? f('unit', '金種', 1) : '') + f('price', k === 'ラクチャレ' ? '単価(1プレイ)' : '単価', 1) + (k === 'ラクチャレ' ? f('pprice', '景品単価', 1) + f('set', '設定回数', 1) : '') +
-      (k === 'カウンターなし' ? '' : f('v1', k === 'ラクチャレ' ? '今のコインの数字(空なら最初の入力から)' : k === '自販機' ? '今の累計金額(円。空なら最初の入力から)' : '今のカウンターの数字(空なら最初の入力から)', 1)) + (k === 'ラクチャレ' ? f('v2', '今の景品の数字', 1) : '') + '</div>';
+      (k === 'カウンター' ? f('unit', '金種', 1) : '') + f('price', k === 'ラクチャレ' ? '単価(1プレイ)' : '単価', 1) + (k === 'ラクチャレ' ? '<div class="pz">' + f('pprice', '景品単価', 1) + '</div>' + f('set', '設定回数', 1) : '') +
+      (k === 'カウンターなし' ? '' : f('v1', k === 'ラクチャレ' ? '今のコインの数字(空なら最初の入力から)' : k === '自販機' ? '今の累計金額(円。空なら最初の入力から)' : '今のカウンターの数字(空なら最初の入力から)', 1)) + (k === 'ラクチャレ' ? '<div class="pz">' + f('v2', '今の景品の数字', 1) + '</div>' : '') + '</div>';
   };
   var addB = function () { var t = amV(sh, 'aatype'); n++; $('aabs').insertAdjacentHTML('beforeend', bHtml(n, t)); };
   var redraw = function () {
@@ -874,6 +904,9 @@ function amAdd(old, draw) {
     (keep.length ? keep : [{}]).forEach(function (o) { addB(); var b = sh.querySelector('.ab[data-i="' + n + '"]'); Object.keys(o).forEach(function (c) { var x = b.querySelector('[data-f="' + c + '"]'); if (x) x.value = o[c]; }); });
   };
   sh.querySelector('#aatype').onchange = redraw; redraw();
+  /* 景品の欄は、部門がトレカ(または空)のブースだけ出す */
+  var pzs = function () { [].forEach.call(sh.querySelectorAll('.ab'), function (b) { var d = b.querySelector('[data-f="dept"]'), on = isPrizeDept(d ? d.value : ''); [].forEach.call(b.querySelectorAll('.pz'), function (x) { x.hidden = !on; }); }); };
+  sh.addEventListener('input', pzs); sh.addEventListener('click', function () { setTimeout(pzs, 0); }); pzs();
   /* 機種を選んだら、同じ機種の既存の台(稼働中を先に)からカウンター型とブース数を入れる。1台目の新機種は手入力のまま */
   var fill = function (name) {
     var k = amMk(name), hits = AM.machines.filter(function (m) { return amMk(m.mach) === k; }), m = hits.filter(function (x) { return x.st !== '撤去'; })[0] || hits[0], note = $('aamnote');
@@ -910,6 +943,112 @@ function amAdd(old, draw) {
         });
       })
       .catch(function (e) { btn.disabled = false; $('aamsg').textContent = e.message; });
+  };
+}
+
+/* ---------- 全ブース編集(台を1つ以上選んで、全ブースの企画をそれぞれ直す) ----------
+ * 1つの画面に全ブースを並べて、ブースごとに別々に入れる(同じ内容にするのではない)。変えたブースだけまとめて1回で保存。
+ * 入れ替え=今の企画を今日で終えて新しい企画(カウンターの数字はそのまま続く) / 直す=打ち間違いの修正。景品の欄は部門がトレカのラクチャレだけ */
+function amGrid(ms, draw) {
+  ms = (ms || []).filter(function (m) { return m && m.items && m.items.length; });
+  if (!ms.length) return toast('ブースのある台がありません');
+  var rows = []; ms.forEach(function (m) { m.items.forEach(function (it) { rows.push({ m: m, it: it }); }); });
+  if (rows.length > 40) return toast('一度に編集できるのは40ブースまでです(今 ' + rows.length + ')。台を減らしてください');
+  var mode = 'change', t = today();
+  var num = function (v) { return v == null ? '' : String(v); };
+  var fld = function (i, c, lab, val, isNum, list) { return '<label>' + lab + '</label><input class="in" data-g="' + i + '" data-f="' + c + '"' + (isNum ? ' inputmode="numeric"' : ' maxlength="60"') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(num(val)) + '">'; };
+  var cards = '', last = null;
+  rows.forEach(function (r, i) {
+    var it = r.it, ra = it.kind === 'ラクチャレ';
+    if (r.m !== last) { cards += '<div class="mc">' + esc(r.m.no) + ' ' + esc(r.m.mach) + '</div>'; last = r.m; }
+    cards += '<div class="becard"><div class="h"><b>ブース' + it.slot + '</b><small>今: ' + esc(it.name) + '</small></div>' +
+      fld(i, 'name', '企画名', it.name) + fld(i, 'dept', '部門', it.dept, 0, 'amdlg') +
+      '<div class="r2">' + (it.kind === 'カウンター' ? '<div>' + fld(i, 'unit', '金種', it.unit, 1) + '</div>' : '') + '<div>' + fld(i, 'price', ra ? '単価(1プレイ)' : '単価', it.price, 1) + '</div></div>' +
+      (ra ? '<div class="r2"><div class="pz"' + (isPrizeDept(it.dept) ? '' : ' hidden') + '>' + fld(i, 'pprice', '景品単価', it.pprice, 1) + '</div><div>' + fld(i, 'set', '設定回数', it.set, 1) + '</div></div>' +
+        '<div class="coinonly pz-off"' + (isPrizeDept(it.dept) ? ' hidden' : '') + '>この部門は景品カウンターを使わず、コインだけ数えます</div>' : '') + '</div>';
+  });
+  var h = '<div class="amtop"><b>全ブース編集(' + rows.length + 'ブース)</b><button type="button" class="sb" id="gcl0">閉じる</button></div>' +
+    '<div class="sub">' + (ms.length === 1 ? esc(ms[0].no) + ' ' + esc(ms[0].mach) : ms.length + '台') + '。ブースごとに入れて、変えたブースだけまとめて保存します。</div>' +
+    '<div class="seg"><button type="button" data-md="change" class="on">企画を入れ替える</button><button type="button" data-md="fix">打ち間違いを直す</button></div>' +
+    '<div class="sub" id="gmdn"></div><button type="button" class="btn sub" id="gcp" style="margin-top:8px">1つ目のブースの 部門・金額 を下のブースにコピー</button>' +
+    '<datalist id="amdlg">' + AM.depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' + cards +
+    '<div id="gmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="gcl">やめる</button><button type="button" class="btn" id="gsv">内容を確認する</button></div>';
+  var sh = amSheet(h, 30), close = function () { sh.remove(); };
+  var notes = { change: '今の企画は今日で終わり、新しい企画が今日から始まります。カウンターの数字はそのまま続きます。', fix: '企画を入れ替えず、同じ企画の中身(名前・金額)だけ直します。売上の記録は変わりません。' };
+  var setMode = function (m2) { mode = m2; [].forEach.call(sh.querySelectorAll('[data-md]'), function (b) { b.classList.toggle('on', b.getAttribute('data-md') === m2); }); $('gmdn').textContent = notes[m2]; };
+  setMode('change');
+  [].forEach.call(sh.querySelectorAll('[data-md]'), function (b) { b.onclick = function () { setMode(b.getAttribute('data-md')); }; });
+  var inp = function (i, c) { return sh.querySelector('[data-g="' + i + '"][data-f="' + c + '"]'); };
+  /* 部門を変えたら、そのブースの景品欄を出し入れする */
+  sh.addEventListener('input', function (e) {
+    var el = e.target, i = el.getAttribute && el.getAttribute('data-g');
+    if (i == null || el.getAttribute('data-f') !== 'dept') return;
+    var card = el.closest('.becard'), on = isPrizeDept(el.value);
+    [].forEach.call(card.querySelectorAll('.pz'), function (x) { x.hidden = !on; }); [].forEach.call(card.querySelectorAll('.pz-off'), function (x) { x.hidden = on; });
+  });
+  $('gcl0').onclick = close; $('gcl').onclick = close;
+  $('gcp').onclick = function () {
+    ['dept', 'unit', 'price', 'pprice', 'set'].forEach(function (c) {
+      var src = inp(0, c); if (!src) return;
+      rows.forEach(function (r, i) { if (i && inp(i, c)) { inp(i, c).value = src.value; if (c === 'dept') inp(i, c).dispatchEvent(new Event('input', { bubbles: true })); } });
+    });
+  };
+  var val = function (i, c) { var e = inp(i, c); return e ? e.value.trim() : ''; };
+  $('gsv').onclick = function () {
+    var msg = $('gmsg'); msg.textContent = '';
+    var items = [], diffs = [], nolive = [], nonum = [];
+    for (var i = 0; i < rows.length; i++) {
+      var it = rows[i].it, m = rows[i].m, ra = it.kind === 'ラクチャレ', pr = ra && isPrizeDept(val(i, 'dept'));
+      var nw = { name: val(i, 'name'), dept: val(i, 'dept'), price: val(i, 'price'), unit: it.kind === 'カウンター' ? val(i, 'unit') : '', pprice: pr ? val(i, 'pprice') : '', set: ra ? val(i, 'set') : '' };
+      var old = { name: it.name, dept: it.dept, price: num(it.price), unit: it.kind === 'カウンター' ? num(it.unit) : '', pprice: ra && isPrizeDept(it.dept) ? num(it.pprice) : '', set: ra ? num(it.set) : '' };
+      var lab = m.no + ' ブース' + it.slot, ch = [];
+      var L = { name: '企画名', dept: '部門', price: '単価', unit: '金種', pprice: '景品単価', set: '設定回数' };
+      Object.keys(nw).forEach(function (c) { if (nw[c] !== old[c]) ch.push(L[c] + ' ' + (old[c] === '' ? '(空)' : old[c]) + ' → ' + (nw[c] === '' ? '(空)' : nw[c])); });
+      if (!ch.length) continue;
+      if (!nw.name) { msg.textContent = lab + ': 企画名を入れてください'; inp(i, 'name').focus(); return; }
+      if (!nw.dept) { msg.textContent = lab + ': 部門を入れてください'; inp(i, 'dept').focus(); return; }
+      var bad = ['price', 'unit', 'pprice', 'set'].filter(function (c) { return nw[c] !== '' && !/^\d+$/.test(nw[c]); });
+      if (bad.length) { msg.textContent = lab + ': 金額・回数は数字で入れてください'; inp(i, bad[0]).focus(); return; }
+      if (mode === 'change') {
+        var dm = D.machines.filter(function (x) { return x.no === m.no; })[0];
+        if (!dm || !dm.items.some(function (x) { return x.id === it.id; })) { msg.textContent = lab + ': 入力画面に出ていない台は、企画を入れ替えられません(稼働に戻してから)'; return; }
+        if (it.ks.some(function (k) { var o = D.last[m.no + '|' + it.slot + '|' + k]; return !(o && o.d === t); })) nolive.push(lab);
+      }
+      items.push({ pid: it.id, lab: lab, name: nw.name, dept: nw.dept, price: nw.price, unit: nw.unit, pprice: nw.pprice, set: nw.set });
+      diffs.push([lab, ch]);
+    }
+    if (!items.length) { msg.textContent = '変えたところがありません'; return; }
+    var ch2 = amSheet('<h2>' + (mode === 'change' ? '企画を入れ替える' : '打ち間違いを直す') + '(' + items.length + 'ブース)</h2><div class="sub">' + esc(notes[mode]) + '</div>' +
+      (nolive.length ? '<div class="warnbox">今日の数字がまだのブース: ' + esc(nolive.join('、')) + '。先に今日のカウンターを入れてから入れ替えると、今の企画の売上が正しく締まります。このまま進めることもできます。</div>' : '') +
+      diffs.map(function (d) { return '<div class="cfi"><b>' + esc(d[0]) + '</b>' + d[1].map(function (x) { return '<small>' + esc(x) + '</small>'; }).join('') + '</div>'; }).join('') +
+      '<div id="cmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="ccl">戻る</button><button type="button" class="btn" id="cok">' + (nolive.length ? 'このまま保存する' : '保存する') + '</button></div>', 35);
+    $('ccl').onclick = function () { ch2.remove(); };
+    $('cok').onclick = function () {
+      var b = this; b.disabled = true;
+      api({ a: 'mbulk', t: sget('t'), mode: mode, items: items }).then(function () { ch2.remove(); close(); return amDone(items.length + 'ブースを' + (mode === 'change' ? '入れ替えました' : '直しました'), draw); })
+        .catch(function (e) { b.disabled = false; $('cmsg').textContent = e.message; });
+    };
+  };
+}
+/* 選んだ台をまとめて撤去(元に戻せない。台の企画は今日で終わる) */
+function amBulkRetire(ms, draw) {
+  if (!ms.length) return;
+  var names = ms.map(function (m) { return m.no; });
+  if (!confirm(ms.length + '台を撤去します(' + names.slice(0, 12).join('、') + (names.length > 12 ? ' ほか' : '') + ')。\n行は残りますが、入力に出なくなり、企画は今日で終わります。元には戻せません。撤去しますか?')) return;
+  api({ a: 'mretirebulk', t: sget('t'), nos: names }).then(function () { AMSEL = {}; return amDone(ms.length + '台を撤去しました', draw); }).catch(function (e) { alert(e.message); });
+}
+/* 選んだ台のフロア・設置場所をまとめて変える(空欄は変えない) */
+function amBulkMove(ms, draw) {
+  if (!ms.length) return;
+  var sh = amSheet('<h2>配置変更(' + ms.length + '台)</h2><div class="sub">' + esc(ms.map(function (m) { return m.no; }).slice(0, 12).join('、')) + (ms.length > 12 ? ' ほか' : '') + '<br>入れた項目だけ、選んだ台すべてに入ります。空欄の項目は今のまま変えません。</div>' +
+    amIn('bmfl', 'フロア', '') + amIn('bmpl', '設置場所', '') + '<div id="bmmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="bmcl">やめる</button><button type="button" class="btn" id="bmsv">変える</button></div>', 30);
+  $('bmcl').onclick = function () { sh.remove(); };
+  $('bmsv').onclick = function () {
+    var fl = amV(sh, 'bmfl'), pl = amV(sh, 'bmpl');
+    if (!fl && !pl) { $('bmmsg').textContent = 'フロアか設置場所のどちらかを入れてください'; return; }
+    var b = this, body = { a: 'mmovebulk', t: sget('t'), nos: ms.map(function (m) { return m.no; }) }; if (fl) body.floor = fl; if (pl) body.place = pl;
+    b.disabled = true;
+    api(body).then(function () { sh.remove(); AMSEL = {}; return amDone(ms.length + '台の配置を変えました', draw); }).catch(function (e) { b.disabled = false; $('bmmsg').textContent = e.message; });
   };
 }
 
