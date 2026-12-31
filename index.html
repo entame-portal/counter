@@ -47,7 +47,15 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 /* 管理モードの一括操作(複数の台を選ぶ・全ブース編集) */
 .mrow{display:flex;align-items:stretch;gap:6px;margin-bottom:6px}.mrow .mi{margin-bottom:0;flex:1;min-width:0;width:auto}.mck{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:40px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.mck input{width:22px;height:22px;accent-color:var(--acc)}.mrow>.sb{flex:0 0 auto;align-self:center}
 .bulkbar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:6px;margin:10px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);background:#0b1020;border-top:1px solid var(--acc)}.bulkbar[hidden]{display:none}.bulkbar b{flex:1;font-size:14px}.bulkbar .sb{font-size:14px;padding:9px 11px}.bulkbar .sb.er{color:var(--er);border-color:var(--er)}
-.becard{border:1px solid var(--line);border-radius:14px;padding:4px 12px 12px;margin-top:10px;background:var(--card)}.becard .h{display:flex;gap:8px;align-items:baseline;margin-top:8px}.becard .h small{color:var(--mut);font-size:12px}.becard label{display:block;color:var(--mut);font-size:12px;font-weight:700;margin:10px 0 4px}.becard .in{font-size:17px;padding:10px}.becard .r2{display:flex;gap:8px}.becard .r2>div{flex:1;min-width:0}.becard .coinonly{margin-top:10px;font-size:12px;color:var(--mut);background:#10162a;border-radius:8px;padding:8px 10px}.mc{color:var(--acc);font-size:13px;font-weight:800;margin:16px 0 -2px}
+.becard{border:1px solid var(--line);border-radius:14px;padding:4px 12px 12px;margin-top:10px;background:var(--card)}.becard .h{display:flex;gap:8px;align-items:baseline;margin-top:8px}.becard .h small{color:var(--mut);font-size:12px}.becard label{display:block;color:var(--mut);font-size:12px;font-weight:700;margin:10px 0 4px}.becard .in{font-size:17px;padding:10px}.becard .r2{display:flex;gap:8px}.becard .r2>div{flex:1;min-width:0}.becard .coinonly{margin-top:10px;font-size:12px;color:var(--mut);background:#10162a;border-radius:8px;padding:8px 10px}.grow{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 12px 12px;margin-top:8px}.grow .gc{margin-top:8px;min-width:0}.gl{display:block;color:var(--mut);font-size:12px;font-weight:700;margin-bottom:4px}.grow .in{font-size:16px;padding:8px 10px;width:100%;box-sizing:border-box}.ghd{display:none}.gb{font-weight:800;font-size:15px}.gb small{display:block;color:var(--mut);font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coinonly{font-size:12px;color:var(--mut)}.gact{position:sticky;bottom:-16px;background:#151b28;padding:10px 0 4px;margin-top:10px}
+@media(min-width:900px){
+.sheet.adm{align-items:center}.sheet.adm .bd{width:96vw;max-width:1240px;border-radius:16px;max-height:94vh;max-height:94dvh}
+.amrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:6px 8px}.amrows .mrow{margin-bottom:0}
+.grow,.ghd{display:grid;grid-template-columns:190px minmax(240px,2.4fr) minmax(130px,1.2fr) 90px 100px 100px 90px;gap:8px;align-items:center}
+.grow{padding:6px 10px;margin-top:4px}.grow .gc{margin-top:0}.gl{display:none}.ghd{color:var(--mut);font-size:12px;font-weight:700;padding:0 10px;margin-top:10px}.becard .coinonly{margin:0}.ghd{padding:0 11px}
+.sheet.adm .acts{display:flex;gap:8px;justify-content:flex-start}.sheet.adm .acts .btn{flex:0 0 auto;width:auto;min-width:170px;padding-left:22px;padding-right:22px}.sheet.adm .gact{justify-content:flex-end}.sheet.adm .seg{max-width:560px}#gcp{width:auto;padding-left:18px;padding-right:18px}
+}
+.mc{color:var(--acc);font-size:13px;font-weight:800;margin:16px 0 -2px}
 .seg{display:flex;gap:6px;margin:10px 0 4px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 6px;font-size:14px;font-weight:800}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .cfi{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.cfi small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.cfi .ar{color:var(--acc);font-weight:800}.cfi .pr{color:var(--wa);font-weight:800}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -609,7 +617,7 @@ function planEdit(m, pid, done) {
  * 台の一覧(撤去も)・台の情報を直す・企画の打ち間違いを直す・台の追加・撤去・機種入れ替え(旧を撤去+新しい番号)・QR印刷。
  * 筐体番号は変えられない(記録とつながらなくなる)。撤去は行を消さず 稼働状態=撤去。電波がないと使えない */
 var AM = null;
-function amSheet(h, z) { var sh = document.createElement('div'); sh.className = 'sheet'; sh.style.zIndex = z || 25; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); return sh; }
+function amSheet(h, z, cls) { var sh = document.createElement('div'); sh.className = 'sheet' + (cls ? ' ' + cls : ''); sh.style.zIndex = z || 25; sh.innerHTML = '<div class="bd">' + h + '</div>'; document.body.appendChild(sh); return sh; }
 function amIn(id, lab, val, num, list) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" class="in"' + (num ? ' inputmode="numeric"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(val == null ? '' : val) + '">'; }
 function amSel(id, lab, opts, val) { return '<label for="' + id + '">' + lab + '</label><select id="' + id + '" class="in">' + opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
 function amV(sh, id) { var e = sh.querySelector('#' + id); return e ? e.value.trim() : ''; }
@@ -700,7 +708,7 @@ function amNorm(s) { return String(s == null ? '' : s).normalize('NFKC').toLower
 function adminMode() {
   AMF = { q: '', fl: '', dp: '' }; AMSEL = {};
   if (navigator.onLine === false) return toast('電波がないときは管理モードを使えません');
-  var sh = amSheet('<div class="amtop"><b>管理モード</b><button type="button" class="sb" id="amx0">閉じる</button></div><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>');
+  var sh = amSheet('<div class="amtop"><b>管理モード</b><button type="button" class="sb" id="amx0">閉じる</button></div><div class="sub">' + esc(D.store) + '店の台を直します</div><div id="aml" class="lst">読み込み中…</div>', 25, 'adm');
   var draw = function () {
     var ms = AM.machines, on = ms.filter(function (m) { return m.st !== '撤去'; });
     var fls = [], dps = [], nofl = false;
@@ -729,7 +737,7 @@ function adminMode() {
         if (AMF.dp && !m.items.some(function (i) { return i.dept === AMF.dp; })) return false;
         return !q || amNorm([m.no, m.mach].concat(m.items.map(function (i) { return i.name; })).join(' ')).indexOf(q) >= 0;
       }), von = vis.filter(function (m) { return m.st !== '撤去'; }).length;
-      $('amlist').innerHTML = '<h3><span>' + (vis.length === ms.length ? '台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')' : '該当 ' + vis.length + '台(撤去 ' + (vis.length - von) + ')') + '</span><span>押すと直せます</span></h3>' + (vis.some(function (m) { return m.st !== '撤去'; }) ? '<div class="flt"><button type="button" class="fb" id="amsall">表示中の稼働台をすべて選ぶ</button><span class="fc2">左のチェックで複数選べます</span></div>' : '') + (vis.length ? vis.map(rowW).join('') : '<div class="msg">この条件の台はありません</div>');
+      $('amlist').innerHTML = '<h3><span>' + (vis.length === ms.length ? '台 ' + on.length + '(撤去 ' + (ms.length - on.length) + ')' : '該当 ' + vis.length + '台(撤去 ' + (vis.length - von) + ')') + '</span><span>押すと直せます</span></h3>' + (vis.some(function (m) { return m.st !== '撤去'; }) ? '<div class="flt"><button type="button" class="fb" id="amsall">表示中の稼働台をすべて選ぶ</button><span class="fc2">左のチェックで複数選べます</span></div>' : '') + (vis.length ? '<div class="amrows">' + vis.map(rowW).join('') + '</div>' : '<div class="msg">この条件の台はありません</div>');
       [].forEach.call($('amlist').querySelectorAll('.mi'), function (b) { b.onclick = function () { amEdit(b.getAttribute('data-no'), draw); }; });
       [].forEach.call($('amlist').querySelectorAll('[data-ck]'), function (c) { c.onchange = function () { var n = c.getAttribute('data-ck'); if (c.checked) AMSEL[n] = 1; else delete AMSEL[n]; bar(); }; });
       [].forEach.call($('amlist').querySelectorAll('[data-ga]'), function (b) { b.onclick = function () { amGrid([ms.filter(function (m) { return m.no === b.getAttribute('data-ga'); })[0]], draw); }; });
@@ -778,7 +786,7 @@ function amEdit(no, draw) {
   var h = '<div class="amtop"><b>' + esc(m.no) + ' ' + esc(m.mach) + '</b><button type="button" class="sb" id="aecl">閉じる</button></div><div class="sub">' + (gone ? '撤去した台です(見るだけ)' : '筐体番号は変えられません') + '</div>' +
     '<div class="tabs" role="tablist">' + tabs.map(function (t, i) { return '<button type="button" role="tab" class="tb' + (i ? '' : ' on') + '" data-tb="' + i + '">' + t[0] + '</button>'; }).join('') + '</div>' +
     tabs.map(function (t, i) { return '<div class="tp" data-tp="' + i + '"' + (i ? ' hidden' : '') + '>' + t[1] + '</div>'; }).join('');
-  var sh = amSheet(h, 30), close = function () { sh.remove(); };
+  var sh = amSheet(h, 30, 'adm'), close = function () { sh.remove(); };
   $('aecl').onclick = close;
   if ($('aega')) $('aega').onclick = function () { close(); amGrid([m], draw); };
   [].forEach.call(sh.querySelectorAll('.tb'), function (t) { t.onclick = function () { var k = t.getAttribute('data-tb'); [].forEach.call(sh.querySelectorAll('.tb'), function (x) { x.classList.toggle('on', x === t); }); [].forEach.call(sh.querySelectorAll('.tp'), function (x) { x.hidden = x.getAttribute('data-tp') !== k; }); }; });
@@ -956,24 +964,24 @@ function amGrid(ms, draw) {
   if (rows.length > 40) return toast('一度に編集できるのは40ブースまでです(今 ' + rows.length + ')。台を減らしてください');
   var mode = 'change', t = today();
   var num = function (v) { return v == null ? '' : String(v); };
-  var fld = function (i, c, lab, val, isNum, list) { return '<label>' + lab + '</label><input class="in" data-g="' + i + '" data-f="' + c + '"' + (isNum ? ' inputmode="numeric"' : ' maxlength="60"') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(num(val)) + '">'; };
+  var fld = function (i, c, lab, val, isNum, list) { return (lab ? '<label>' + lab + '</label>' : '') + '<input class="in" data-g="' + i + '" data-f="' + c + '"' + (isNum ? ' inputmode="numeric"' : ' maxlength="60"') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(num(val)) + '">'; };
   var cards = '', last = null;
   rows.forEach(function (r, i) {
-    var it = r.it, ra = it.kind === 'ラクチャレ';
+    var it = r.it, ra = it.kind === 'ラクチャレ', pz = isPrizeDept(it.dept), cell = function (lab, inner) { return '<div class="gc"><span class="gl">' + lab + '</span>' + inner + '</div>'; };
     if (r.m !== last) { cards += '<div class="mc">' + esc(r.m.no) + ' ' + esc(r.m.mach) + '</div>'; last = r.m; }
-    cards += '<div class="becard"><div class="h"><b>ブース' + it.slot + '</b><small>今: ' + esc(it.name) + '</small></div>' +
-      fld(i, 'name', '企画名', it.name) + fld(i, 'dept', '部門', it.dept, 0, 'amdlg') +
-      '<div class="r2">' + (it.kind === 'カウンター' ? '<div>' + fld(i, 'unit', '金種', it.unit, 1) + '</div>' : '') + '<div>' + fld(i, 'price', ra ? '単価(1プレイ)' : '単価', it.price, 1) + '</div></div>' +
-      (ra ? '<div class="r2"><div class="pz"' + (isPrizeDept(it.dept) ? '' : ' hidden') + '>' + fld(i, 'pprice', '景品単価', it.pprice, 1) + '</div><div>' + fld(i, 'set', '設定回数', it.set, 1) + '</div></div>' +
-        '<div class="coinonly pz-off"' + (isPrizeDept(it.dept) ? ' hidden' : '') + '>この部門は景品カウンターを使わず、コインだけ数えます</div>' : '') + '</div>';
+    cards += '<div class="grow becard">' + '<div class="gc gb">ブース' + it.slot + '<small>今: ' + esc(it.name) + '</small></div>' +
+      cell('企画名', fld(i, 'name', '', it.name)) + cell('部門', fld(i, 'dept', '', it.dept, 0, 'amdlg')) +
+      (it.kind === 'カウンター' ? cell('金種', fld(i, 'unit', '', it.unit, 1)) : '<div class="gc"></div>') + cell(ra ? '単価(1プレイ)' : '単価', fld(i, 'price', '', it.price, 1)) +
+      (ra ? cell('景品単価', '<div class="pz"' + (pz ? '' : ' hidden') + '>' + fld(i, 'pprice', '', it.pprice, 1) + '</div><div class="coinonly pz-off"' + (pz ? ' hidden' : '') + '>コインのみ</div>') + cell('設定回数', fld(i, 'set', '', it.set, 1)) : '<div class="gc"></div><div class="gc"></div>') + '</div>';
   });
   var h = '<div class="amtop"><b>全ブース編集(' + rows.length + 'ブース)</b><button type="button" class="sb" id="gcl0">閉じる</button></div>' +
     '<div class="sub">' + (ms.length === 1 ? esc(ms[0].no) + ' ' + esc(ms[0].mach) : ms.length + '台') + '。ブースごとに入れて、変えたブースだけまとめて保存します。</div>' +
     '<div class="seg"><button type="button" data-md="change" class="on">企画を入れ替える</button><button type="button" data-md="fix">打ち間違いを直す</button></div>' +
     '<div class="sub" id="gmdn"></div><button type="button" class="btn sub" id="gcp" style="margin-top:8px">1つ目のブースの 部門・金額 を下のブースにコピー</button>' +
-    '<datalist id="amdlg">' + AM.depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' + cards +
-    '<div id="gmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="gcl">やめる</button><button type="button" class="btn" id="gsv">内容を確認する</button></div>';
-  var sh = amSheet(h, 30), close = function () { sh.remove(); };
+    '<datalist id="amdlg">' + AM.depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
+    '<div class="ghd"><span>ブース</span><span>企画名</span><span>部門</span><span>金種</span><span>単価</span><span>景品単価</span><span>設定回数</span></div>' + cards +
+    '<div id="gmsg" class="msg"></div><div class="acts gact"><button type="button" class="btn sub" id="gcl">やめる</button><button type="button" class="btn" id="gsv">内容を確認する</button></div>';
+  var sh = amSheet(h, 30, 'adm'), close = function () { sh.remove(); };
   var notes = { change: '今の企画は今日で終わり、新しい企画が今日から始まります。カウンターの数字はそのまま続きます。', fix: '企画を入れ替えず、同じ企画の中身(名前・金額)だけ直します。売上の記録は変わりません。' };
   var setMode = function (m2) { mode = m2; [].forEach.call(sh.querySelectorAll('[data-md]'), function (b) { b.classList.toggle('on', b.getAttribute('data-md') === m2); }); $('gmdn').textContent = notes[m2]; };
   setMode('change');
@@ -983,7 +991,7 @@ function amGrid(ms, draw) {
   sh.addEventListener('input', function (e) {
     var el = e.target, i = el.getAttribute && el.getAttribute('data-g');
     if (i == null || el.getAttribute('data-f') !== 'dept') return;
-    var card = el.closest('.becard'), on = isPrizeDept(el.value);
+    var card = el.closest('.grow'), on = isPrizeDept(el.value);
     [].forEach.call(card.querySelectorAll('.pz'), function (x) { x.hidden = !on; }); [].forEach.call(card.querySelectorAll('.pz-off'), function (x) { x.hidden = on; });
   });
   $('gcl0').onclick = close; $('gcl').onclick = close;
