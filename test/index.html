@@ -994,7 +994,8 @@ function amGrid(ms, draw) {
     });
   };
   var val = function (i, c) { var e = inp(i, c); return e ? e.value.trim() : ''; };
-  $('gsv').onclick = function () {
+  $('gsv').onclick = function () { try { gsv(); } catch (e) { toast('エラー: ' + e.message); $('gmsg').textContent = 'エラー: ' + e.message; } };
+  var gsv = function () {
     var msg = { set textContent(v) { $('gmsg').textContent = v; if (v) { toast(v); $('gmsg').scrollIntoView({ block: 'center' }); } } };
     var items = [], diffs = [], nolive = [], nonum = [];
     for (var i = 0; i < rows.length; i++) {
@@ -1010,9 +1011,9 @@ function amGrid(ms, draw) {
       var bad = ['price', 'unit', 'pprice', 'set'].filter(function (c) { return nw[c] !== '' && !/^\d+$/.test(nw[c]); });
       if (bad.length) { msg.textContent = lab + ': 金額・回数は数字で入れてください'; inp(i, bad[0]).focus(); return; }
       if (mode === 'change') {
-        var dm = D.machines.filter(function (x) { return x.no === m.no; })[0];
-        if (!dm || !dm.items.some(function (x) { return x.id === it.id; })) { msg.textContent = lab + ': 入力画面に出ていない台は、企画を入れ替えられません(稼働に戻してから)'; return; }
-        if (it.ks.some(function (k) { var o = D.last[m.no + '|' + it.slot + '|' + k]; return !(o && o.d === t); })) nolive.push(lab);
+        var dm = D.machines.filter(function (x) { return x.no === m.no; })[0], di = dm ? dm.items.filter(function (x) { return x.id === it.id; })[0] : null;
+        if (!di) { msg.textContent = lab + ': 入力画面に出ていない台は、企画を入れ替えられません(稼働に戻してから)'; return; }
+        if ((di.ks || []).some(function (k) { var o = D.last[m.no + '|' + it.slot + '|' + k]; return !(o && o.d === t); })) nolive.push(lab);
       }
       items.push({ pid: it.id, lab: lab, name: nw.name, dept: nw.dept, price: nw.price, unit: nw.unit, pprice: nw.pprice, set: nw.set });
       diffs.push([lab, ch]);
