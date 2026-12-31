@@ -995,7 +995,7 @@ function amGrid(ms, draw) {
   };
   var val = function (i, c) { var e = inp(i, c); return e ? e.value.trim() : ''; };
   $('gsv').onclick = function () {
-    var msg = $('gmsg'); msg.textContent = '';
+    var msg = { set textContent(v) { $('gmsg').textContent = v; if (v) { toast(v); $('gmsg').scrollIntoView({ block: 'center' }); } } };
     var items = [], diffs = [], nolive = [], nonum = [];
     for (var i = 0; i < rows.length; i++) {
       var it = rows[i].it, m = rows[i].m, ra = it.kind === 'ラクチャレ', pr = ra && isPrizeDept(val(i, 'dept'));
@@ -1024,9 +1024,9 @@ function amGrid(ms, draw) {
       '<div id="cmsg" class="msg"></div><div class="acts"><button type="button" class="btn sub" id="ccl">戻る</button><button type="button" class="btn" id="cok">' + (nolive.length ? 'このまま保存する' : '保存する') + '</button></div>', 35);
     $('ccl').onclick = function () { ch2.remove(); };
     $('cok').onclick = function () {
-      var b = this; b.disabled = true;
+      var b = this; b.disabled = true; b.textContent = '保存中…';
       api({ a: 'mbulk', t: sget('t'), mode: mode, items: items }).then(function () { ch2.remove(); close(); return amDone(items.length + 'ブースを' + (mode === 'change' ? '入れ替えました' : '直しました'), draw); })
-        .catch(function (e) { b.disabled = false; $('cmsg').textContent = e.message; });
+        .catch(function (e) { b.disabled = false; b.textContent = '保存する'; $('cmsg').textContent = e.message; toast(e.message); });
     };
   };
 }
